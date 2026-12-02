@@ -2,6 +2,8 @@
 
 A dark-mode **Take Profit (TP) & Stop Loss (SL) Calculator** built for traders to compute exact target prices, risk-to-reward ratios, and position profit/loss in real time as you type.
 
+**Live App:** https://adityajkate.github.io/trading-pips-calculator/
+
 ## Overview
 
 Enter an Entry Price, choose **Long (Buy)** or **Short (Sell)**, and define your stop and target distances using whichever unit fits your workflow. Every output updates automatically on input—no manual calculate button required.
