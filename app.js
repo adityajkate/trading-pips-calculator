@@ -77,15 +77,28 @@
     }
   };
 
+  const KILLZONES = [
+    { id: "asian", name: "Asian", startHour: 20, startMin: 0, endHour: 24, endMin: 0 },
+    { id: "london-open", name: "London Open", startHour: 2, startMin: 0, endHour: 5, endMin: 0 },
+    { id: "ny-am", name: "New York AM", startHour: 7, startMin: 0, endHour: 10, endMin: 0 },
+    { id: "london-close", name: "London Close", startHour: 10, startMin: 0, endHour: 12, endMin: 0 },
+    { id: "ny-pm", name: "New York PM", startHour: 13, startMin: 30, endHour: 16, endMin: 0 }
+  ];
+
   const state = {
     preset: "forex",
     side: "long",
     mode: "pips",
-    theme: "dark"
+    theme: "dark",
+    kzTz: "local"
   };
 
   const els = {
     root: document.documentElement,
+    kzStatusBadge: document.getElementById("kzStatusBadge"),
+    kzClockDisplay: document.getElementById("kzClockDisplay"),
+    kzTzButtons: Array.from(document.querySelectorAll("[data-kz-tz]")),
+    kzGrid: document.getElementById("kzGrid"),
     activeSpecSummary: document.getElementById("activeSpecSummary"),
     directionBadge: document.getElementById("directionBadge"),
     resetBtn: document.getElementById("resetBtn"),
@@ -992,6 +1005,290 @@
       setSide("short");
     }
   });
+
+  function getZonedParts(date, timeZone) {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    });
+    const out = {};
+    fmt.formatToParts(date).forEach((p) => {
+      if (p.type !== "literal") {
+        out[p.type] = p.value;
+      }
+    });
+    return {
+      year: Number(out.year),
+      month: Number(out.month),
+      day: Number(out.day),
+      weekday: out.weekday,
+      hour: Number(out.hour),
+      minute: Number(out.minute),
+      second: Number(out.second)
+    };
+  }
+
+  function nyWallClockToEpochMs(year, month, day, hour, minute) {
+    const targetUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+    let guess = targetUtc;
+    for (let i = 0; i < 2; i += 1) {
+      const p = getZonedParts(new Date(guess), "America/New_York");
+      const actualUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, 0);
+      guess += targetUtc - actualUtc;
+    }
+    return guess;
+  }
+
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) {
+      return `${h}h ${String(m).padStart(2, "0")}m`;
+    }
+    return `${m}m ${String(s).padStart(2, "0")}s`;
+  }
+
+  function formatHm(epochMs, timeZone) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date(epochMs));
+  }
+
+  function formatHms(date, timeZone) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).format(date);
+  }
+
+  function getActiveKillzoneTz() {
+    if (state.kzTz === "local") {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    }
+    return state.kzTz;
+  }
+
+  function getTzShortLabel(timeZone) {
+    if (timeZone === "America/New_York") {
+      return "ET";
+    }
+    if (timeZone === "Asia/Kolkata") {
+      return "IST";
+    }
+    if (timeZone === "Europe/London") {
+      return "LDN";
+    }
+    if (timeZone === "UTC") {
+      return "UTC";
+    }
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        timeZoneName: "short"
+      }).formatToParts(new Date());
+      const tzPart = parts.find((p) => p.type === "timeZoneName");
+      return tzPart ? tzPart.value : "Local";
+    } catch (e) {
+      return "Local";
+    }
+  }
+
+  function isWeekendAtNyEpoch(epochMs) {
+    const p = getZonedParts(new Date(epochMs), "America/New_York");
+    const mins = p.hour * 60 + p.minute;
+    if (p.weekday === "Sat") {
+      return true;
+    }
+    if (p.weekday === "Fri" && mins >= 17 * 60) {
+      return true;
+    }
+    if (p.weekday === "Sun" && mins < 17 * 60) {
+      return true;
+    }
+    return false;
+  }
+
+  function formatNyPad(hour, minute) {
+    const h = hour === 24 ? 0 : hour;
+    return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+
+  function initKillzonesDom() {
+    els.kzGrid.innerHTML = "";
+    KILLZONES.forEach((kz) => {
+      const card = document.createElement("article");
+      card.className = "calc-kz-card";
+      card.dataset.kzId = kz.id;
+      card.dataset.status = "idle";
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <span class="text-label-lg text-fg-primary truncate">${kz.name}</span>
+          <span data-kz-badge class="calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0">IDLE</span>
+        </div>
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <div data-kz-window class="text-title-sm font-mono tabular text-fg-primary truncate"></div>
+          <div data-kz-ny class="text-body-sm font-mono tabular text-fg-secondary truncate"></div>
+        </div>
+        <div class="flex flex-col gap-1.5 mt-auto">
+          <div data-kz-countdown class="text-body-sm tabular text-fg-secondary truncate"></div>
+          <div class="calc-kz-progress" aria-hidden="true">
+            <div data-kz-fill class="calc-kz-progress__fill" style="transform: scaleX(0); opacity: 0"></div>
+          </div>
+        </div>
+      `;
+      els.kzGrid.appendChild(card);
+    });
+  }
+
+  function updateKillzones() {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const nyNow = getZonedParts(now, "America/New_York");
+    const displayTz = getActiveKillzoneTz();
+    const displayLabel = getTzShortLabel(displayTz);
+    const fxClosed = isWeekendAtNyEpoch(nowMs);
+
+    els.kzClockDisplay.textContent = `NY ${formatHms(now, "America/New_York")} ET · ${displayLabel} ${formatHms(now, displayTz)}`;
+
+    const evaluated = KILLZONES.map((kz) => {
+      let activeWindow = null;
+      let nextWindow = null;
+      let displayWindow = null;
+
+      for (let d = -1; d <= 3; d += 1) {
+        const startMs = nyWallClockToEpochMs(nyNow.year, nyNow.month, nyNow.day + d, kz.startHour, kz.startMin);
+        const endMs = nyWallClockToEpochMs(nyNow.year, nyNow.month, nyNow.day + d, kz.endHour, kz.endMin);
+        if (d === 0) {
+          displayWindow = { startMs, endMs };
+        }
+        if (isWeekendAtNyEpoch(startMs)) {
+          continue;
+        }
+        if (nowMs >= startMs && nowMs < endMs) {
+          activeWindow = { startMs, endMs };
+          break;
+        }
+        if (startMs > nowMs && !nextWindow) {
+          nextWindow = { startMs, endMs };
+        }
+      }
+
+      return { kz, activeWindow, nextWindow, displayWindow };
+    });
+
+    const activeItems = evaluated.filter((item) => item.activeWindow !== null);
+    let earliestNextId = null;
+    if (activeItems.length === 0) {
+      let minStart = Infinity;
+      evaluated.forEach((item) => {
+        if (item.nextWindow && item.nextWindow.startMs < minStart) {
+          minStart = item.nextWindow.startMs;
+          earliestNextId = item.kz.id;
+        }
+      });
+    }
+
+    if (fxClosed) {
+      els.kzStatusBadge.textContent = "Weekend · FX Closed";
+      els.kzStatusBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm";
+    } else if (activeItems.length > 0) {
+      els.kzStatusBadge.textContent = `${activeItems.map((a) => a.kz.name).join(" + ")} Live`;
+      els.kzStatusBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm";
+    } else {
+      const nextItem = evaluated.find((e) => e.kz.id === earliestNextId);
+      els.kzStatusBadge.textContent = nextItem ? `Next: ${nextItem.kz.name}` : "Off-Session";
+      els.kzStatusBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
+    }
+
+    evaluated.forEach(({ kz, activeWindow, nextWindow, displayWindow }) => {
+      const card = els.kzGrid.querySelector(`[data-kz-id="${kz.id}"]`);
+      if (!card) {
+        return;
+      }
+      const badgeEl = card.querySelector("[data-kz-badge]");
+      const windowEl = card.querySelector("[data-kz-window]");
+      const nyEl = card.querySelector("[data-kz-ny]");
+      const countdownEl = card.querySelector("[data-kz-countdown]");
+      const fillEl = card.querySelector("[data-kz-fill]");
+
+      const refWin = activeWindow || nextWindow || displayWindow;
+      const startDisp = formatHm(refWin.startMs, displayTz);
+      const endDisp = formatHm(refWin.endMs, displayTz);
+      windowEl.textContent = `${startDisp} – ${endDisp} ${displayLabel}`;
+
+      const nyStartStr = formatNyPad(kz.startHour, kz.startMin);
+      const nyEndStr = formatNyPad(kz.endHour, kz.endMin);
+      nyEl.textContent = displayTz === "America/New_York" ? "New York Session" : `${nyStartStr} – ${nyEndStr} ET`;
+
+      if (activeWindow) {
+        const remaining = activeWindow.endMs - nowMs;
+        const total = activeWindow.endMs - activeWindow.startMs;
+        const progress = total > 0 ? Math.min(1, Math.max(0, (nowMs - activeWindow.startMs) / total)) : 0;
+        card.dataset.status = "live";
+        badgeEl.textContent = "LIVE";
+        badgeEl.className = "calc-badge-tp px-2 py-0.5 text-label-sm shrink-0";
+        countdownEl.textContent = `Ends in ${formatDuration(remaining)}`;
+        countdownEl.className = "text-body-sm tabular text-fg-success truncate";
+        fillEl.style.opacity = "1";
+        fillEl.style.transform = `scaleX(${progress.toFixed(4)})`;
+      } else if (kz.id === earliestNextId) {
+        const waitMs = nextWindow.startMs - nowMs;
+        card.dataset.status = "next";
+        badgeEl.textContent = "NEXT";
+        badgeEl.className = "calc-badge-accent px-2 py-0.5 text-label-sm shrink-0";
+        countdownEl.textContent = `Starts in ${formatDuration(waitMs)}`;
+        countdownEl.className = "text-body-sm tabular text-fg-accent truncate";
+        fillEl.style.opacity = "0";
+        fillEl.style.transform = "scaleX(0)";
+      } else if (nextWindow) {
+        const waitMs = nextWindow.startMs - nowMs;
+        card.dataset.status = "idle";
+        badgeEl.textContent = fxClosed ? "WKND" : "IDLE";
+        badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
+        countdownEl.textContent = `In ${formatDuration(waitMs)}`;
+        countdownEl.className = "text-body-sm tabular text-fg-secondary truncate";
+        fillEl.style.opacity = "0";
+        fillEl.style.transform = "scaleX(0)";
+      } else {
+        card.dataset.status = "idle";
+        badgeEl.textContent = "IDLE";
+        badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
+        countdownEl.textContent = "Scheduled";
+        countdownEl.className = "text-body-sm tabular text-fg-secondary truncate";
+        fillEl.style.opacity = "0";
+        fillEl.style.transform = "scaleX(0)";
+      }
+    });
+  }
+
+  els.kzTzButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.kzTz = btn.dataset.kzTz;
+      els.kzTzButtons.forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.kzTz === state.kzTz ? "true" : "false");
+      });
+      updateKillzones();
+    });
+  });
+
+  initKillzonesDom();
+  updateKillzones();
+  window.setInterval(updateKillzones, 1000);
 
   updateModeLabels();
   applyPreset("forex", true);

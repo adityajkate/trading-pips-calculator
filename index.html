@@ -49,7 +49,26 @@
     </div>
   </header>
 
-  <main class="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+  <main class="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
+    <section class="calc-surface p-4 sm:p-5 flex flex-col gap-3.5 min-w-0" aria-labelledby="killzonesHeading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 id="killzonesHeading" class="text-title-sm text-fg-primary">Market Killzones</h2>
+          <span id="kzStatusBadge" class="calc-badge-neutral px-2 py-0.5 text-label-sm">Checking</span>
+          <span id="kzClockDisplay" class="text-body-sm font-mono tabular text-fg-secondary"></span>
+        </div>
+        <div id="kzTzGroup" class="flex flex-wrap items-center gap-1" role="group" aria-label="Killzone timezone">
+          <button type="button" class="calc-chip" data-kz-tz="local" aria-pressed="true">Local</button>
+          <button type="button" class="calc-chip" data-kz-tz="America/New_York" aria-pressed="false">NY ET</button>
+          <button type="button" class="calc-chip" data-kz-tz="UTC" aria-pressed="false">UTC</button>
+          <button type="button" class="calc-chip" data-kz-tz="Europe/London" aria-pressed="false">London</button>
+          <button type="button" class="calc-chip" data-kz-tz="Asia/Kolkata" aria-pressed="false">IST</button>
+        </div>
+      </div>
+
+      <div id="kzGrid" class="calc-kz-grid"></div>
+    </section>
+
     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-5 items-start">
       <section class="calc-surface p-5 sm:p-6 flex flex-col gap-5 min-w-0" aria-labelledby="orderSetupHeading">
         <div class="flex items-center justify-between gap-2 pb-3 calc-divider-bottom">

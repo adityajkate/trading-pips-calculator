@@ -10,6 +10,9 @@ Enter an Entry Price, choose **Long (Buy)** or **Short (Sell)**, and define your
 
 ## Features
 
+- **Live Market Killzones Bar**
+  - Displays all five institutional trading killzones (**Asian** `20:00–00:00 ET`, **London Open** `02:00–05:00 ET`, **New York AM** `07:00–10:00 ET`, **London Close** `10:00–12:00 ET`, and **New York PM** `13:30–16:00 ET`) anchored to DST-aware New York Eastern Time.
+  - Shows live `LIVE` / `NEXT` / `IDLE` session status, real-time countdowns, elapsed progress bar, and instant timezone switching (`Local`, `NY ET`, `UTC`, `London`, `IST`).
 - **Long & Short Position Modes**
   - **Long (Buy)**: computes TP above entry and SL below entry.
   - **Short (Sell)**: computes TP below entry and SL above entry.
