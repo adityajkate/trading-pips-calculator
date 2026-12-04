@@ -1,4 +1,16 @@
 (() => {
+  const STORAGE_KEY = "tp_sl_calc_state_v1";
+  const JOURNAL_STORAGE_KEY = "tp_sl_trading_journal_v1";
+
+  const PRESET_SYMBOLS = {
+    forex: "EURUSD",
+    jpy: "USDJPY",
+    gold: "XAUUSD",
+    indices: "US100",
+    crypto: "BTCUSD",
+    custom: "CUSTOM"
+  };
+
   const PRESETS = {
     forex: {
       label: "Forex 4-Dec",
@@ -90,16 +102,36 @@
     side: "long",
     mode: "pips",
     theme: "dark",
-    kzTz: "local"
+    kzTz: "local",
+    kzSeason: "auto",
+    manualUtcMinutes: 0,
+    lastSnap: null,
+    rulerBounds: { topY: 26, bottomY: 198, topPrice: 1.095, bottomPrice: 1.083 },
+    activeKzName: "Off-Session",
+    journalEntries: [],
+    journalFilter: "all",
+    journalSearch: "",
+    journalSymbolEdited: false,
+    journalStorageOk: true,
+    journalLastSavedAt: null,
+    journalClearConfirming: false
   };
 
   const els = {
     root: document.documentElement,
     kzStatusBadge: document.getElementById("kzStatusBadge"),
+    kzSeasonBadge: document.getElementById("kzSeasonBadge"),
     kzClockDisplay: document.getElementById("kzClockDisplay"),
-    kzTzButtons: Array.from(document.querySelectorAll("[data-kz-tz]")),
+    kzSeasonSelect: document.getElementById("kzSeasonSelect"),
+    kzTzSelect: document.getElementById("kzTzSelect"),
+    kzManualUtcWrap: document.getElementById("kzManualUtcWrap"),
+    kzManualUtcInput: document.getElementById("kzManualUtcInput"),
+    kzTimelineTrack: document.getElementById("kzTimelineTrack"),
+    kzNowNeedle: document.getElementById("kzNowNeedle"),
     kzGrid: document.getElementById("kzGrid"),
     activeSpecSummary: document.getElementById("activeSpecSummary"),
+    calibrationDetails: document.getElementById("calibrationDetails"),
+    calibrationPreview: document.getElementById("calibrationPreview"),
     directionBadge: document.getElementById("directionBadge"),
     resetBtn: document.getElementById("resetBtn"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
@@ -138,15 +170,22 @@
     slMetaOutput: document.getElementById("slMetaOutput"),
     rrOutput: document.getElementById("rrOutput"),
     rrQualityBadge: document.getElementById("rrQualityBadge"),
+    rulerHoverReadout: document.getElementById("rulerHoverReadout"),
+    tradeBlueprintSvg: document.getElementById("tradeBlueprintSvg"),
+    svgTickHigh: document.getElementById("svgTickHigh"),
+    svgTickMid: document.getElementById("svgTickMid"),
+    svgTickLow: document.getElementById("svgTickLow"),
     svgTpRect: document.getElementById("svgTpRect"),
     svgSlRect: document.getElementById("svgSlRect"),
-    svgHistoryPath: document.getElementById("svgHistoryPath"),
-    svgProjPath: document.getElementById("svgProjPath"),
+    svgTpBracket: document.getElementById("svgTpBracket"),
+    svgSlBracket: document.getElementById("svgSlBracket"),
     svgTpLine: document.getElementById("svgTpLine"),
     svgEntryLine: document.getElementById("svgEntryLine"),
     svgSlLine: document.getElementById("svgSlLine"),
+    svgHoverLine: document.getElementById("svgHoverLine"),
     svgEntryDot: document.getElementById("svgEntryDot"),
     svgTpCaption: document.getElementById("svgTpCaption"),
+    svgEntryCaption: document.getElementById("svgEntryCaption"),
     svgSlCaption: document.getElementById("svgSlCaption"),
     svgTpTag: document.getElementById("svgTpTag"),
     svgEntryTag: document.getElementById("svgEntryTag"),
@@ -178,8 +217,72 @@
     rowRangePips: document.getElementById("rowRangePips"),
     rowRangeTicks: document.getElementById("rowRangeTicks"),
     rowRangePct: document.getElementById("rowRangePct"),
-    rowRangeRr: document.getElementById("rowRangeRr")
+    rowRangeRr: document.getElementById("rowRangeRr"),
+    stageLogTradeBtn: document.getElementById("stageLogTradeBtn"),
+    journalStorageBadge: document.getElementById("journalStorageBadge"),
+    journalLastSaved: document.getElementById("journalLastSaved"),
+    journalExportCsvBtn: document.getElementById("journalExportCsvBtn"),
+    journalExportJsonBtn: document.getElementById("journalExportJsonBtn"),
+    journalImportJsonBtn: document.getElementById("journalImportJsonBtn"),
+    journalImportFile: document.getElementById("journalImportFile"),
+    journalClearBtn: document.getElementById("journalClearBtn"),
+    journalCancelClearBtn: document.getElementById("journalCancelClearBtn"),
+    journalStatCount: document.getElementById("journalStatCount"),
+    journalStatOpen: document.getElementById("journalStatOpen"),
+    journalStatWinRate: document.getElementById("journalStatWinRate"),
+    journalStatRecord: document.getElementById("journalStatRecord"),
+    journalStatNetPnl: document.getElementById("journalStatNetPnl"),
+    journalStatFactor: document.getElementById("journalStatFactor"),
+    journalStatAvgRr: document.getElementById("journalStatAvgRr"),
+    journalStatExpectancy: document.getElementById("journalStatExpectancy"),
+    journalForm: document.getElementById("journalForm"),
+    journalSymbolInput: document.getElementById("journalSymbolInput"),
+    journalSessionSelect: document.getElementById("journalSessionSelect"),
+    journalOutcomeSelect: document.getElementById("journalOutcomeSelect"),
+    journalCustomPnlInput: document.getElementById("journalCustomPnlInput"),
+    journalNoteInput: document.getElementById("journalNoteInput"),
+    journalDraftPreview: document.getElementById("journalDraftPreview"),
+    journalSaveFeedback: document.getElementById("journalSaveFeedback"),
+    logTradeBtn: document.getElementById("logTradeBtn"),
+    journalFilterButtons: Array.from(document.querySelectorAll("[data-journal-filter]")),
+    journalSearchInput: document.getElementById("journalSearchInput"),
+    journalTableBody: document.getElementById("journalTableBody")
   };
+
+  function saveState() {
+    try {
+      const payload = {
+        preset: state.preset,
+        side: state.side,
+        mode: state.mode,
+        theme: state.theme,
+        kzTz: state.kzTz,
+        kzSeason: state.kzSeason,
+        manualUtcRaw: els.kzManualUtcInput.value,
+        pipSize: els.pipSizeInput.value,
+        tickSize: els.tickSizeInput.value,
+        decimals: els.decimalsInput.value,
+        entry: els.entryPriceInput.value,
+        sl: els.slInput.value,
+        tp: els.tpInput.value,
+        lots: els.lotSizeInput.value,
+        pipValue: els.pipValueInput.value
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+    }
+  }
+
+  function applyTheme(themeName) {
+    state.theme = themeName === "light" ? "light" : "dark";
+    els.root.setAttribute("data-theme", state.theme);
+    const isDark = state.theme === "dark";
+    els.themeToggleBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
+    els.themeLabel.textContent = isDark ? "Dark" : "Light";
+    els.themeIcon.innerHTML = isDark
+      ? '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>'
+      : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>';
+  }
 
   function parsePositive(inputEl) {
     const raw = String(inputEl.value).trim();
@@ -214,14 +317,14 @@
 
   function formatFixed(num, decimals) {
     if (!Number.isFinite(num)) {
-      return "—";
+      return "--";
     }
     return roundTo(num, decimals).toFixed(clampDecimals(decimals));
   }
 
   function formatNumber(num, decimals) {
     if (!Number.isFinite(num)) {
-      return "—";
+      return "--";
     }
     const d = clampDecimals(decimals);
     return roundTo(num, d).toLocaleString("en-US", {
@@ -232,7 +335,7 @@
 
   function formatSigned(num, decimals, suffix = "") {
     if (!Number.isFinite(num)) {
-      return "—";
+      return "--";
     }
     const sign = num > 0 ? "+" : num < 0 ? "-" : "";
     return `${sign}${formatNumber(Math.abs(num), decimals)}${suffix}`;
@@ -240,7 +343,7 @@
 
   function formatMoney(num) {
     if (!Number.isFinite(num)) {
-      return "—";
+      return "--";
     }
     const sign = num > 0 ? "+" : num < 0 ? "-" : "";
     return `${sign}$${formatNumber(Math.abs(num), 2)}`;
@@ -321,8 +424,8 @@
     const cfg = modeConfig[state.mode];
     els.slUnitTag.textContent = cfg.unit;
     els.tpUnitTag.textContent = cfg.unit;
-    els.slInputLabel.lastElementChild.textContent = cfg.slLabel;
-    els.tpInputLabel.lastElementChild.textContent = cfg.tpLabel;
+    els.slInputLabel.querySelector("span").textContent = cfg.slLabel;
+    els.tpInputLabel.querySelector("span").textContent = cfg.tpLabel;
 
     els.modeTabs.forEach((tab) => {
       tab.setAttribute("aria-selected", tab.dataset.mode === state.mode ? "true" : "false");
@@ -455,7 +558,7 @@
     const topY = 26;
     const bottomY = 198;
     const span = bottomY - topY;
-    const minZone = 32;
+    const minZone = 34;
     const isLong = state.side === "long";
 
     const hasSl = snap && Number.isFinite(snap.slPoints) && snap.slPoints > 0;
@@ -513,27 +616,29 @@
 
     els.svgEntryDot.setAttribute("cy", String(entryY));
 
-    const histOffset = isLong ? 14 : -14;
-    const histD = `M 202 ${entryY + histOffset} L 222 ${entryY + Math.round(histOffset * 0.25)} L 238 ${entryY + Math.round(histOffset * 0.7)} L 254 ${entryY - Math.round(histOffset * 0.2)} L 268 ${entryY}`;
-    const midY = Math.round((entryY + tpY) / 2);
-    const pullY = isLong ? midY + 12 : midY - 12;
-    const projD = `M 268 ${entryY} L 318 ${midY} L 356 ${pullY} L 414 ${tpY}`;
-    els.svgHistoryPath.setAttribute("d", histD);
-    els.svgProjPath.setAttribute("d", projD);
+    const tpBStart = Math.min(tpY, entryY);
+    const tpBEnd = Math.max(tpY, entryY);
+    const slBStart = Math.min(slY, entryY);
+    const slBEnd = Math.max(slY, entryY);
+    els.svgTpBracket.setAttribute("d", `M 42 ${tpBStart + 2} H 32 V ${tpBEnd - 2} H 42`);
+    els.svgSlBracket.setAttribute("d", `M 42 ${slBStart + 2} H 32 V ${slBEnd - 2} H 42`);
 
     const tpLabelY = isLong ? tpY + 19 : tpY - 10;
     const slLabelY = isLong ? slY - 10 : slY + 19;
+    const entryLabelY = isLong ? entryY - 8 : entryY + 16;
     els.svgTpCaption.setAttribute("y", String(tpLabelY));
     els.svgSlCaption.setAttribute("y", String(slLabelY));
+    els.svgEntryCaption.setAttribute("y", String(entryLabelY));
+    els.svgEntryCaption.textContent = isLong ? "ENTRY · LONG" : "ENTRY · SHORT";
 
     const tpPnlText = snap && Number.isFinite(snap.tpPnl) ? ` · ${formatMoney(snap.tpPnl)}` : "";
     const slPnlText = snap && Number.isFinite(snap.slPnl) ? ` · ${formatMoney(snap.slPnl)}` : "";
     els.svgTpCaption.textContent = snap && Number.isFinite(snap.tpPips)
-      ? `▲ TP ${formatSigned(snap.tpPips, 1, " pips")}${tpPnlText}`
-      : "▲ TP";
+      ? `TP ${formatSigned(snap.tpPips, 1, " pips")}${tpPnlText}`
+      : "TP";
     els.svgSlCaption.textContent = snap && Number.isFinite(snap.slPips)
-      ? `▼ SL ${formatSigned(-snap.slPips, 1, " pips")}${slPnlText}`
-      : "▼ SL";
+      ? `SL ${formatSigned(-snap.slPips, 1, " pips")}${slPnlText}`
+      : "SL";
 
     const clampTagY = (lineY) => Math.max(4, Math.min(196, lineY - 12));
     let tpTagY = clampTagY(tpY);
@@ -556,6 +661,33 @@
       }
     }
 
+    if (snap && Number.isFinite(snap.tpPrice) && Number.isFinite(snap.slPrice)) {
+      const dec = snap.spec.decimals;
+      const topPrice = isLong ? snap.tpPrice : snap.slPrice;
+      const bottomPrice = isLong ? snap.slPrice : snap.tpPrice;
+      state.rulerBounds = { topY, bottomY, topPrice, bottomPrice };
+      const tickSpecs = [
+        { el: els.svgTickHigh, gridY: 69, frac: 0.25 },
+        { el: els.svgTickMid, gridY: 112, frac: 0.5 },
+        { el: els.svgTickLow, gridY: 155, frac: 0.75 }
+      ];
+      const tagBoxes = [tpTagY, entryTagY, slTagY];
+      tickSpecs.forEach(({ el, gridY, frac }) => {
+        const overlapsTag = tagBoxes.some((tagY) => gridY >= tagY - 10 && gridY <= tagY + 34);
+        if (overlapsTag) {
+          el.textContent = "";
+        } else {
+          const tickPrice = topPrice - (topPrice - bottomPrice) * frac;
+          el.textContent = formatFixed(tickPrice, dec);
+        }
+      });
+    } else {
+      state.rulerBounds = null;
+      els.svgTickHigh.textContent = "--";
+      els.svgTickMid.textContent = "--";
+      els.svgTickLow.textContent = "--";
+    }
+
     els.svgTpTag.setAttribute("transform", `translate(444, ${tpTagY})`);
     els.svgEntryTag.setAttribute("transform", `translate(444, ${entryTagY})`);
     els.svgSlTag.setAttribute("transform", `translate(444, ${slTagY})`);
@@ -566,43 +698,46 @@
   }
 
   function setEmptyOutputs() {
-    els.tpPriceOutput.textContent = "—";
-    els.slPriceOutput.textContent = "—";
+    state.lastSnap = null;
+    els.tpPriceOutput.textContent = "--";
+    els.slPriceOutput.textContent = "--";
     els.tpMetaOutput.textContent = "Enter price and target";
     els.slMetaOutput.textContent = "Enter price and stop";
-    els.rrOutput.textContent = "—";
+    els.rrOutput.textContent = "--";
     els.rrQualityBadge.textContent = "Pending";
     els.rrQualityBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
     els.riskShareBar.style.transform = "scaleX(0)";
     els.riskShareBar.style.opacity = "0";
     els.rewardShareBar.style.opacity = "0";
-    els.ladderSlPrice.textContent = "—";
-    els.ladderEntryPrice.textContent = "—";
-    els.ladderTpPrice.textContent = "—";
-    els.rowTpPrice.textContent = "—";
-    els.rowTpPips.textContent = "—";
-    els.rowTpTicks.textContent = "—";
-    els.rowTpPct.textContent = "—";
-    els.rowTpPnl.textContent = "—";
-    els.rowEntryPrice.textContent = "—";
-    els.rowSlPrice.textContent = "—";
-    els.rowSlPips.textContent = "—";
-    els.rowSlTicks.textContent = "—";
-    els.rowSlPct.textContent = "—";
-    els.rowSlPnl.textContent = "—";
-    els.rowRangePoints.textContent = "—";
-    els.rowRangePips.textContent = "—";
-    els.rowRangeTicks.textContent = "—";
-    els.rowRangePct.textContent = "—";
-    els.rowRangeRr.textContent = "—";
-    renderSvgBlueprint(null, "—", "—", "—");
+    els.ladderSlPrice.textContent = "--";
+    els.ladderEntryPrice.textContent = "--";
+    els.ladderTpPrice.textContent = "--";
+    els.rowTpPrice.textContent = "--";
+    els.rowTpPips.textContent = "--";
+    els.rowTpTicks.textContent = "--";
+    els.rowTpPct.textContent = "--";
+    els.rowTpPnl.textContent = "--";
+    els.rowEntryPrice.textContent = "--";
+    els.rowSlPrice.textContent = "--";
+    els.rowSlPips.textContent = "--";
+    els.rowSlTicks.textContent = "--";
+    els.rowSlPct.textContent = "--";
+    els.rowSlPnl.textContent = "--";
+    els.rowRangePoints.textContent = "--";
+    els.rowRangePips.textContent = "--";
+    els.rowRangeTicks.textContent = "--";
+    els.rowRangePct.textContent = "--";
+    els.rowRangeRr.textContent = "--";
+    renderSvgBlueprint(null, "--", "--", "--");
+    updateJournalDraftPreview();
   }
 
   function updateSpecBanner(spec) {
     const presetLabel = PRESETS[state.preset] ? PRESETS[state.preset].label : "Custom";
-    const pipText = Number.isFinite(spec.pipSize) ? spec.pipSize : "—";
-    const tickText = Number.isFinite(spec.tickSize) ? spec.tickSize : "—";
+    const pipText = Number.isFinite(spec.pipSize) ? spec.pipSize : "--";
+    const tickText = Number.isFinite(spec.tickSize) ? spec.tickSize : "--";
     els.activeSpecSummary.textContent = `${presetLabel} · 1 pip = ${pipText} · 1 tick = ${tickText}`;
+    els.calibrationPreview.textContent = `${pipText} pip · ${tickText} tick · ${spec.decimals} dec`;
   }
 
   function syncActiveQuickChips() {
@@ -629,11 +764,13 @@
 
     if (state.side === "long") {
       els.directionBadge.textContent = "LONG";
-      els.directionBadge.className = "calc-badge-tp px-2.5 py-1 text-label-sm";
+      els.directionBadge.className = "calc-badge-tp px-2.5 py-1 text-label-sm uppercase";
     } else {
       els.directionBadge.textContent = "SHORT";
-      els.directionBadge.className = "calc-badge-sl px-2.5 py-1 text-label-sm";
+      els.directionBadge.className = "calc-badge-sl px-2.5 py-1 text-label-sm uppercase";
     }
+
+    saveState();
 
     if (!snap.valid) {
       showWarning(snap.message);
@@ -641,11 +778,12 @@
       return;
     }
 
+    state.lastSnap = snap;
     showWarning(snap.warnings.join(" "));
 
     const dec = spec.decimals;
-    const tpStr = Number.isFinite(snap.tpPrice) ? formatFixed(snap.tpPrice, dec) : "—";
-    const slStr = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, dec) : "—";
+    const tpStr = Number.isFinite(snap.tpPrice) ? formatFixed(snap.tpPrice, dec) : "--";
+    const slStr = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, dec) : "--";
     const entryStr = formatFixed(snap.entry, dec);
 
     els.tpPriceOutput.textContent = tpStr;
@@ -677,7 +815,7 @@
       els.rewardShareBar.style.opacity = "1";
       els.riskShareBar.style.transform = `scaleX(${riskRatio.toFixed(4)})`;
     } else {
-      els.rrOutput.textContent = "—";
+      els.rrOutput.textContent = "--";
       els.rrQualityBadge.textContent = "Pending";
       els.rrQualityBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
       const hasRisk = Number.isFinite(snap.slPoints) && snap.slPoints > 0;
@@ -694,18 +832,18 @@
     els.ladderTpPrice.textContent = tpStr;
 
     els.rowTpPrice.textContent = tpStr;
-    els.rowTpPips.textContent = Number.isFinite(snap.tpPips) ? formatSigned(snap.tpPips, 1) : "—";
-    els.rowTpTicks.textContent = Number.isFinite(snap.tpTicks) ? formatSigned(snap.tpTicks, 0) : "—";
-    els.rowTpPct.textContent = Number.isFinite(snap.tpPct) ? formatSigned(snap.tpPct, 2, "%") : "—";
-    els.rowTpPnl.textContent = Number.isFinite(snap.tpPnl) ? formatMoney(snap.tpPnl) : "—";
+    els.rowTpPips.textContent = Number.isFinite(snap.tpPips) ? formatSigned(snap.tpPips, 1) : "--";
+    els.rowTpTicks.textContent = Number.isFinite(snap.tpTicks) ? formatSigned(snap.tpTicks, 0) : "--";
+    els.rowTpPct.textContent = Number.isFinite(snap.tpPct) ? formatSigned(snap.tpPct, 2, "%") : "--";
+    els.rowTpPnl.textContent = Number.isFinite(snap.tpPnl) ? formatMoney(snap.tpPnl) : "--";
 
     els.rowEntryPrice.textContent = entryStr;
 
     els.rowSlPrice.textContent = slStr;
-    els.rowSlPips.textContent = Number.isFinite(snap.slPips) ? formatSigned(-snap.slPips, 1) : "—";
-    els.rowSlTicks.textContent = Number.isFinite(snap.slTicks) ? formatSigned(-snap.slTicks, 0) : "—";
-    els.rowSlPct.textContent = Number.isFinite(snap.slPct) ? formatSigned(-snap.slPct, 2, "%") : "—";
-    els.rowSlPnl.textContent = Number.isFinite(snap.slPnl) ? formatMoney(snap.slPnl) : "—";
+    els.rowSlPips.textContent = Number.isFinite(snap.slPips) ? formatSigned(-snap.slPips, 1) : "--";
+    els.rowSlTicks.textContent = Number.isFinite(snap.slTicks) ? formatSigned(-snap.slTicks, 0) : "--";
+    els.rowSlPct.textContent = Number.isFinite(snap.slPct) ? formatSigned(-snap.slPct, 2, "%") : "--";
+    els.rowSlPnl.textContent = Number.isFinite(snap.slPnl) ? formatMoney(snap.slPnl) : "--";
 
     if (Number.isFinite(snap.slPoints) && Number.isFinite(snap.tpPoints)) {
       const totalPoints = Math.abs(snap.tpPoints) + Math.abs(snap.slPoints);
@@ -716,14 +854,16 @@
       els.rowRangePips.textContent = formatNumber(totalPips, 1);
       els.rowRangeTicks.textContent = formatNumber(totalTicks, 0);
       els.rowRangePct.textContent = `${formatNumber(totalPct, 2)}%`;
-      els.rowRangeRr.textContent = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "—";
+      els.rowRangeRr.textContent = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
     } else {
-      els.rowRangePoints.textContent = "—";
-      els.rowRangePips.textContent = "—";
-      els.rowRangeTicks.textContent = "—";
-      els.rowRangePct.textContent = "—";
-      els.rowRangeRr.textContent = "—";
+      els.rowRangePoints.textContent = "--";
+      els.rowRangePips.textContent = "--";
+      els.rowRangeTicks.textContent = "--";
+      els.rowRangePct.textContent = "--";
+      els.rowRangeRr.textContent = "--";
     }
+
+    updateJournalDraftPreview();
   }
 
   function convertInputsForMode(nextMode) {
@@ -771,7 +911,14 @@
       btn.setAttribute("aria-pressed", btn.dataset.preset === presetKey ? "true" : "false");
     });
 
+    if (presetKey === "custom") {
+      els.calibrationDetails.open = true;
+    }
+
     if (presetKey !== "custom" && resetValues) {
+      if (!state.journalSymbolEdited && els.journalSymbolInput && PRESET_SYMBOLS[presetKey]) {
+        els.journalSymbolInput.value = PRESET_SYMBOLS[presetKey];
+      }
       els.pipSizeInput.value = String(preset.pipSize);
       els.tickSizeInput.value = String(preset.tickSize);
       els.decimalsInput.value = String(preset.decimals);
@@ -853,16 +1000,24 @@
   }
 
   function copyText(buttonEl, text) {
-    if (!text || text === "—") {
+    if (!text || text === "--") {
       return;
     }
     const labelEl = buttonEl.querySelector("span") || buttonEl;
-    const original = labelEl.textContent;
+    const svgEl = buttonEl.querySelector("svg");
+    const originalText = labelEl.textContent;
+    const originalSvg = svgEl ? svgEl.innerHTML : "";
     const confirmCopy = () => {
       labelEl.textContent = "Copied";
+      if (svgEl) {
+        svgEl.innerHTML = '<path d="M20 6 9 17l-5-5"></path>';
+      }
       buttonEl.disabled = true;
       window.setTimeout(() => {
-        labelEl.textContent = original;
+        labelEl.textContent = originalText;
+        if (svgEl) {
+          svgEl.innerHTML = originalSvg;
+        }
         buttonEl.disabled = false;
       }, 1200);
     };
@@ -890,16 +1045,76 @@
     document.body.removeChild(ta);
   }
 
-  function toggleTheme() {
-    state.theme = state.theme === "dark" ? "light" : "dark";
-    els.root.setAttribute("data-theme", state.theme);
-    const isDark = state.theme === "dark";
-    els.themeToggleBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
-    els.themeLabel.textContent = isDark ? "Dark" : "Light";
-    els.themeIcon.innerHTML = isDark
-      ? '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>'
-      : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>';
+  function copySummaryTicket() {
+    const snap = computeSnapshot();
+    if (!snap.valid) {
+      return;
+    }
+    const dec = snap.spec.decimals;
+    const sideLabel = state.side === "long" ? "LONG" : "SHORT";
+    const entryStr = formatFixed(snap.entry, dec);
+    const slStr = Number.isFinite(snap.slPrice) ? `${formatFixed(snap.slPrice, dec)} (${formatSigned(-snap.slPips, 1, " pips")})` : "--";
+    const tpStr = Number.isFinite(snap.tpPrice) ? `${formatFixed(snap.tpPrice, dec)} (${formatSigned(snap.tpPips, 1, " pips")})` : "--";
+    const rrStr = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
+    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr} | R:R ${rrStr}`;
+    copyText(els.copySummaryBtn, summary);
   }
+
+  function resetAll() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+    }
+    state.side = "long";
+    state.mode = "pips";
+    state.kzTz = "local";
+    state.kzSeason = "auto";
+    state.manualUtcMinutes = 0;
+    els.kzSeasonSelect.value = "auto";
+    els.kzTzSelect.value = "local";
+    els.kzManualUtcInput.value = "+0:00";
+    els.kzManualUtcWrap.classList.add("hidden");
+    els.kzManualUtcWrap.classList.remove("flex");
+    els.calibrationDetails.open = false;
+    els.lotSizeInput.value = "0.10";
+    els.sideLongBtn.setAttribute("aria-pressed", "true");
+    els.sideShortBtn.setAttribute("aria-pressed", "false");
+    updateModeLabels();
+    applyPreset("forex", true);
+    updateKillzones();
+  }
+
+  function toggleTheme() {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+    saveState();
+  }
+
+  els.tradeBlueprintSvg.addEventListener("pointermove", (e) => {
+    const bounds = state.rulerBounds;
+    const snap = state.lastSnap;
+    if (!bounds || !snap) {
+      return;
+    }
+    const rect = els.tradeBlueprintSvg.getBoundingClientRect();
+    if (!rect.height) {
+      return;
+    }
+    const relY = ((e.clientY - rect.top) / rect.height) * 228;
+    const clampedY = Math.max(bounds.topY, Math.min(bounds.bottomY, relY));
+    const ratio = (clampedY - bounds.topY) / (bounds.bottomY - bounds.topY);
+    const price = bounds.topPrice - ratio * (bounds.topPrice - bounds.bottomPrice);
+    const isLong = state.side === "long";
+    const pipDiff = ((isLong ? price - snap.entry : snap.entry - price)) / snap.spec.pipSize;
+    els.svgHoverLine.setAttribute("y1", clampedY.toFixed(1));
+    els.svgHoverLine.setAttribute("y2", clampedY.toFixed(1));
+    els.svgHoverLine.style.opacity = "0.9";
+    els.rulerHoverReadout.textContent = `Price ${formatFixed(price, snap.spec.decimals)} (${formatSigned(pipDiff, 1, " pips")})`;
+  });
+
+  els.tradeBlueprintSvg.addEventListener("pointerleave", () => {
+    els.svgHoverLine.style.opacity = "0";
+    els.rulerHoverReadout.textContent = "Hover ruler to inspect price";
+  });
 
   els.presetButtons.forEach((btn) => {
     btn.addEventListener("click", () => applyPreset(btn.dataset.preset, true));
@@ -967,42 +1182,33 @@
     copyText(els.copySlBtn, els.slPriceOutput.textContent);
   });
 
-  els.copySummaryBtn.addEventListener("click", () => {
-    const snap = computeSnapshot();
-    if (!snap.valid) {
-      return;
-    }
-    const dec = snap.spec.decimals;
-    const sideLabel = state.side === "long" ? "LONG" : "SHORT";
-    const entryStr = formatFixed(snap.entry, dec);
-    const slStr = Number.isFinite(snap.slPrice) ? `${formatFixed(snap.slPrice, dec)} (${formatSigned(-snap.slPips, 1, " pips")})` : "—";
-    const tpStr = Number.isFinite(snap.tpPrice) ? `${formatFixed(snap.tpPrice, dec)} (${formatSigned(snap.tpPips, 1, " pips")})` : "—";
-    const rrStr = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "—";
-    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr} | R:R ${rrStr}`;
-    copyText(els.copySummaryBtn, summary);
-  });
-
-  els.resetBtn.addEventListener("click", () => {
-    state.side = "long";
-    state.mode = "pips";
-    els.lotSizeInput.value = "0.10";
-    els.sideLongBtn.setAttribute("aria-pressed", "true");
-    els.sideShortBtn.setAttribute("aria-pressed", "false");
-    updateModeLabels();
-    applyPreset("forex", true);
-  });
-
+  els.copySummaryBtn.addEventListener("click", copySummaryTicket);
+  els.resetBtn.addEventListener("click", resetAll);
   els.themeToggleBtn.addEventListener("click", toggleTheme);
 
   document.addEventListener("keydown", (e) => {
     const tag = document.activeElement ? document.activeElement.tagName : "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) {
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) {
       return;
     }
     if (e.key === "l" || e.key === "L") {
       setSide("long");
     } else if (e.key === "s" || e.key === "S") {
       setSide("short");
+    } else if (e.key === "1") {
+      convertInputsForMode("pips");
+    } else if (e.key === "2") {
+      convertInputsForMode("ticks");
+    } else if (e.key === "3") {
+      convertInputsForMode("points");
+    } else if (e.key === "4") {
+      convertInputsForMode("price");
+    } else if (e.key === "c" || e.key === "C") {
+      copySummaryTicket();
+    } else if (e.key === "r" || e.key === "R") {
+      resetAll();
+    } else if (e.key === "j" || e.key === "J") {
+      logTradeFromCalculator(null);
     }
   });
 
@@ -1035,7 +1241,44 @@
     };
   }
 
+  function getActiveNyOffsetHours(date) {
+    if (state.kzSeason === "winter") {
+      return -5;
+    }
+    if (state.kzSeason === "summer") {
+      return -4;
+    }
+    const p = getZonedParts(date, "America/New_York");
+    const nyAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, 0);
+    const utcRef = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), 0);
+    return Math.round((nyAsUtc - utcRef) / 3600000);
+  }
+
+  function getNyPartsForSeason(date) {
+    if (state.kzSeason === "auto") {
+      return getZonedParts(date, "America/New_York");
+    }
+    const offsetHours = state.kzSeason === "winter" ? -5 : -4;
+    const shifted = new Date(date.getTime() + offsetHours * 3600000);
+    const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    return {
+      year: shifted.getUTCFullYear(),
+      month: shifted.getUTCMonth() + 1,
+      day: shifted.getUTCDate(),
+      weekday: weekdays[shifted.getUTCDay()],
+      hour: shifted.getUTCHours(),
+      minute: shifted.getUTCMinutes(),
+      second: shifted.getUTCSeconds()
+    };
+  }
+
   function nyWallClockToEpochMs(year, month, day, hour, minute) {
+    if (state.kzSeason === "winter") {
+      return Date.UTC(year, month - 1, day, hour, minute, 0) + 5 * 3600000;
+    }
+    if (state.kzSeason === "summer") {
+      return Date.UTC(year, month - 1, day, hour, minute, 0) + 4 * 3600000;
+    }
     const targetUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
     let guess = targetUtc;
     for (let i = 0; i < 2; i += 1) {
@@ -1044,6 +1287,42 @@
       guess += targetUtc - actualUtc;
     }
     return guess;
+  }
+
+  function parseManualUtcOffset(raw) {
+    const cleaned = String(raw || "").trim().replace(/^utc\s*/i, "");
+    if (!cleaned) {
+      return null;
+    }
+    const colonMatch = cleaned.match(/^([+-]?)(\d{1,2}):(\d{2})$/);
+    if (colonMatch) {
+      const sign = colonMatch[1] === "-" ? -1 : 1;
+      const hrs = Number(colonMatch[2]);
+      const mins = Number(colonMatch[3]);
+      if (mins >= 60) {
+        return null;
+      }
+      const total = sign * (hrs * 60 + mins);
+      return total >= -720 && total <= 840 ? total : null;
+    }
+    const decMatch = cleaned.match(/^([+-]?\d+(?:\.\d+)?)$/);
+    if (decMatch) {
+      const hours = Number(decMatch[1]);
+      if (!Number.isFinite(hours)) {
+        return null;
+      }
+      const total = Math.round(hours * 60);
+      return total >= -720 && total <= 840 ? total : null;
+    }
+    return null;
+  }
+
+  function formatUtcOffsetLabel(offsetMinutes) {
+    const sign = offsetMinutes >= 0 ? "+" : "-";
+    const abs = Math.abs(offsetMinutes);
+    const h = Math.floor(abs / 60);
+    const m = abs % 60;
+    return `UTC${sign}${h}${m > 0 ? `:${String(m).padStart(2, "0")}` : ""}`;
   }
 
   function formatDuration(ms) {
@@ -1057,7 +1336,20 @@
     return `${m}m ${String(s).padStart(2, "0")}s`;
   }
 
+  function getMinutesInDisplayTz(epochMs, timeZone) {
+    if (timeZone === "manual-utc") {
+      const d = new Date(epochMs + state.manualUtcMinutes * 60000);
+      return d.getUTCHours() * 60 + d.getUTCMinutes();
+    }
+    const p = getZonedParts(new Date(epochMs), timeZone);
+    return p.hour * 60 + p.minute;
+  }
+
   function formatHm(epochMs, timeZone) {
+    if (state.kzTz === "manual-utc" && timeZone === "manual-utc") {
+      const d = new Date(epochMs + state.manualUtcMinutes * 60000);
+      return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+    }
     return new Intl.DateTimeFormat("en-GB", {
       timeZone,
       hour: "2-digit",
@@ -1067,6 +1359,10 @@
   }
 
   function formatHms(date, timeZone) {
+    if (timeZone === "manual-utc") {
+      const d = new Date(date.getTime() + state.manualUtcMinutes * 60000);
+      return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}`;
+    }
     return new Intl.DateTimeFormat("en-GB", {
       timeZone,
       hour: "2-digit",
@@ -1076,7 +1372,15 @@
     }).format(date);
   }
 
+  function formatNyHms(date) {
+    const p = getNyPartsForSeason(date);
+    return `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}:${String(p.second).padStart(2, "0")}`;
+  }
+
   function getActiveKillzoneTz() {
+    if (state.kzTz === "manual-utc") {
+      return "manual-utc";
+    }
     if (state.kzTz === "local") {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     }
@@ -1084,6 +1388,9 @@
   }
 
   function getTzShortLabel(timeZone) {
+    if (timeZone === "manual-utc") {
+      return formatUtcOffsetLabel(state.manualUtcMinutes);
+    }
     if (timeZone === "America/New_York") {
       return "ET";
     }
@@ -1109,7 +1416,7 @@
   }
 
   function isWeekendAtNyEpoch(epochMs) {
-    const p = getZonedParts(new Date(epochMs), "America/New_York");
+    const p = getNyPartsForSeason(new Date(epochMs));
     const mins = p.hour * 60 + p.minute;
     if (p.weekday === "Sat") {
       return true;
@@ -1128,11 +1435,41 @@
     return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
   }
 
+  function renderTimelineSpans(evaluated, nowMs, displayTz) {
+    els.kzTimelineTrack.querySelectorAll(".calc-timeline-span").forEach((n) => n.remove());
+    const nowMins = getMinutesInDisplayTz(nowMs, displayTz);
+    els.kzNowNeedle.style.left = `${((nowMins / 1440) * 100).toFixed(2)}%`;
+
+    evaluated.forEach(({ kz, activeWindow, nextWindow, displayWindow, status }) => {
+      const refWin = activeWindow || nextWindow || displayWindow;
+      const startMin = getMinutesInDisplayTz(refWin.startMs, displayTz);
+      const durationMin = Math.round((refWin.endMs - refWin.startMs) / 60000);
+      const endMin = startMin + durationMin;
+
+      const addSegment = (sMin, eMin) => {
+        const spanEl = document.createElement("div");
+        spanEl.className = "calc-timeline-span";
+        spanEl.dataset.status = status;
+        spanEl.title = `${kz.name}: ${formatHm(refWin.startMs, displayTz)} - ${formatHm(refWin.endMs, displayTz)}`;
+        spanEl.style.left = `${((sMin / 1440) * 100).toFixed(2)}%`;
+        spanEl.style.width = `${(((eMin - sMin) / 1440) * 100).toFixed(2)}%`;
+        els.kzTimelineTrack.insertBefore(spanEl, els.kzNowNeedle);
+      };
+
+      if (endMin <= 1440) {
+        addSegment(startMin, endMin);
+      } else {
+        addSegment(startMin, 1440);
+        addSegment(0, endMin - 1440);
+      }
+    });
+  }
+
   function initKillzonesDom() {
     els.kzGrid.innerHTML = "";
     KILLZONES.forEach((kz) => {
       const card = document.createElement("article");
-      card.className = "calc-kz-card";
+      card.className = "calc-kz-cell";
       card.dataset.kzId = kz.id;
       card.dataset.status = "idle";
       card.innerHTML = `
@@ -1158,12 +1495,16 @@
   function updateKillzones() {
     const now = new Date();
     const nowMs = now.getTime();
-    const nyNow = getZonedParts(now, "America/New_York");
+    const nyNow = getNyPartsForSeason(now);
+    const nyOffsetHours = getActiveNyOffsetHours(now);
+    const isWinter = nyOffsetHours === -5;
+    const nyAbbr = isWinter ? "EST" : "EDT";
     const displayTz = getActiveKillzoneTz();
     const displayLabel = getTzShortLabel(displayTz);
     const fxClosed = isWeekendAtNyEpoch(nowMs);
 
-    els.kzClockDisplay.textContent = `NY ${formatHms(now, "America/New_York")} ET · ${displayLabel} ${formatHms(now, displayTz)}`;
+    els.kzSeasonBadge.textContent = isWinter ? "Winter · EST (UTC-5)" : "Summer · EDT (UTC-4)";
+    els.kzClockDisplay.textContent = `NY ${formatNyHms(now)} ${nyAbbr} · ${displayLabel} ${formatHms(now, displayTz)}`;
 
     const evaluated = KILLZONES.map((kz) => {
       let activeWindow = null;
@@ -1188,10 +1529,11 @@
         }
       }
 
-      return { kz, activeWindow, nextWindow, displayWindow };
+      return { kz, activeWindow, nextWindow, displayWindow, status: "idle" };
     });
 
     const activeItems = evaluated.filter((item) => item.activeWindow !== null);
+    state.activeKzName = activeItems.length > 0 ? activeItems[0].kz.name : "Off-Session";
     let earliestNextId = null;
     if (activeItems.length === 0) {
       let minStart = Infinity;
@@ -1215,7 +1557,8 @@
       els.kzStatusBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
     }
 
-    evaluated.forEach(({ kz, activeWindow, nextWindow, displayWindow }) => {
+    evaluated.forEach((item) => {
+      const { kz, activeWindow, nextWindow, displayWindow } = item;
       const card = els.kzGrid.querySelector(`[data-kz-id="${kz.id}"]`);
       if (!card) {
         return;
@@ -1233,12 +1576,13 @@
 
       const nyStartStr = formatNyPad(kz.startHour, kz.startMin);
       const nyEndStr = formatNyPad(kz.endHour, kz.endMin);
-      nyEl.textContent = displayTz === "America/New_York" ? "New York Session" : `${nyStartStr} – ${nyEndStr} ET`;
+      nyEl.textContent = displayTz === "America/New_York" ? `${nyAbbr} (UTC${nyOffsetHours})` : `${nyStartStr} – ${nyEndStr} ${nyAbbr}`;
 
       if (activeWindow) {
         const remaining = activeWindow.endMs - nowMs;
         const total = activeWindow.endMs - activeWindow.startMs;
         const progress = total > 0 ? Math.min(1, Math.max(0, (nowMs - activeWindow.startMs) / total)) : 0;
+        item.status = "live";
         card.dataset.status = "live";
         badgeEl.textContent = "LIVE";
         badgeEl.className = "calc-badge-tp px-2 py-0.5 text-label-sm shrink-0";
@@ -1248,6 +1592,7 @@
         fillEl.style.transform = `scaleX(${progress.toFixed(4)})`;
       } else if (kz.id === earliestNextId) {
         const waitMs = nextWindow.startMs - nowMs;
+        item.status = "next";
         card.dataset.status = "next";
         badgeEl.textContent = "NEXT";
         badgeEl.className = "calc-badge-accent px-2 py-0.5 text-label-sm shrink-0";
@@ -1257,6 +1602,7 @@
         fillEl.style.transform = "scaleX(0)";
       } else if (nextWindow) {
         const waitMs = nextWindow.startMs - nowMs;
+        item.status = "idle";
         card.dataset.status = "idle";
         badgeEl.textContent = fxClosed ? "WKND" : "IDLE";
         badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
@@ -1265,6 +1611,7 @@
         fillEl.style.opacity = "0";
         fillEl.style.transform = "scaleX(0)";
       } else {
+        item.status = "idle";
         card.dataset.status = "idle";
         badgeEl.textContent = "IDLE";
         badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
@@ -1274,22 +1621,874 @@
         fillEl.style.transform = "scaleX(0)";
       }
     });
+
+    renderTimelineSpans(evaluated, nowMs, displayTz);
   }
 
-  els.kzTzButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.kzTz = btn.dataset.kzTz;
-      els.kzTzButtons.forEach((b) => {
-        b.setAttribute("aria-pressed", b.dataset.kzTz === state.kzTz ? "true" : "false");
-      });
-      updateKillzones();
-    });
+  function syncTzVisibility() {
+    if (state.kzTz === "manual-utc") {
+      els.kzManualUtcWrap.classList.remove("hidden");
+      els.kzManualUtcWrap.classList.add("flex");
+    } else {
+      els.kzManualUtcWrap.classList.add("hidden");
+      els.kzManualUtcWrap.classList.remove("flex");
+    }
+  }
+
+  els.kzSeasonSelect.addEventListener("change", () => {
+    state.kzSeason = els.kzSeasonSelect.value;
+    updateKillzones();
+    saveState();
   });
 
-  initKillzonesDom();
-  updateKillzones();
-  window.setInterval(updateKillzones, 1000);
+  els.kzTzSelect.addEventListener("change", () => {
+    state.kzTz = els.kzTzSelect.value;
+    syncTzVisibility();
+    updateKillzones();
+    saveState();
+  });
 
-  updateModeLabels();
-  applyPreset("forex", true);
+  els.kzManualUtcInput.addEventListener("input", () => {
+    const parsed = parseManualUtcOffset(els.kzManualUtcInput.value);
+    const group = els.kzManualUtcInput.closest(".calc-input-group");
+    if (parsed === null) {
+      if (group) {
+        group.setAttribute("data-invalid", "true");
+      }
+      els.kzManualUtcInput.setAttribute("aria-invalid", "true");
+      return;
+    }
+    if (group) {
+      group.setAttribute("data-invalid", "false");
+    }
+    els.kzManualUtcInput.setAttribute("aria-invalid", "false");
+    state.manualUtcMinutes = parsed;
+    updateKillzones();
+    saveState();
+  });
+
+  function restoreState() {
+    let loaded = null;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        loaded = JSON.parse(raw);
+      }
+    } catch (e) {
+      loaded = null;
+    }
+
+    initKillzonesDom();
+
+    if (!loaded || typeof loaded !== "object") {
+      updateModeLabels();
+      applyPreset("forex", true);
+      updateKillzones();
+      return;
+    }
+
+    if (loaded.theme) {
+      applyTheme(loaded.theme);
+    }
+    if (loaded.kzSeason && ["auto", "winter", "summer"].includes(loaded.kzSeason)) {
+      state.kzSeason = loaded.kzSeason;
+      els.kzSeasonSelect.value = loaded.kzSeason;
+    }
+    if (loaded.kzTz && ["local", "America/New_York", "UTC", "Europe/London", "Asia/Kolkata", "manual-utc"].includes(loaded.kzTz)) {
+      state.kzTz = loaded.kzTz;
+      els.kzTzSelect.value = loaded.kzTz;
+    }
+    if (typeof loaded.manualUtcRaw === "string") {
+      els.kzManualUtcInput.value = loaded.manualUtcRaw;
+      const parsed = parseManualUtcOffset(loaded.manualUtcRaw);
+      if (parsed !== null) {
+        state.manualUtcMinutes = parsed;
+      }
+    }
+    syncTzVisibility();
+
+    if (loaded.side === "short" || loaded.side === "long") {
+      state.side = loaded.side;
+      els.sideLongBtn.setAttribute("aria-pressed", state.side === "long" ? "true" : "false");
+      els.sideShortBtn.setAttribute("aria-pressed", state.side === "short" ? "true" : "false");
+    }
+    if (loaded.mode && ["pips", "ticks", "points", "price"].includes(loaded.mode)) {
+      state.mode = loaded.mode;
+    }
+    if (loaded.preset && PRESETS[loaded.preset]) {
+      state.preset = loaded.preset;
+      els.presetButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.preset === state.preset ? "true" : "false");
+      });
+      if (state.preset === "custom") {
+        els.calibrationDetails.open = true;
+      }
+    }
+
+    if (loaded.pipSize !== undefined) els.pipSizeInput.value = String(loaded.pipSize);
+    if (loaded.tickSize !== undefined) els.tickSizeInput.value = String(loaded.tickSize);
+    if (loaded.decimals !== undefined) els.decimalsInput.value = String(loaded.decimals);
+    if (loaded.entry !== undefined) els.entryPriceInput.value = String(loaded.entry);
+    if (loaded.sl !== undefined) els.slInput.value = String(loaded.sl);
+    if (loaded.tp !== undefined) els.tpInput.value = String(loaded.tp);
+    if (loaded.lots !== undefined) els.lotSizeInput.value = String(loaded.lots);
+    if (loaded.pipValue !== undefined) els.pipValueInput.value = String(loaded.pipValue);
+
+    updateModeLabels();
+    calculate();
+    updateKillzones();
+  }
+
+  let journalFeedbackTimer = null;
+  let journalClearTimer = null;
+
+  function generateJournalId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `trd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function sanitizeJournalEntry(raw) {
+    if (!raw || typeof raw !== "object") {
+      return null;
+    }
+    const entryNum = Number(raw.entry);
+    if (!Number.isFinite(entryNum) || entryNum <= 0) {
+      return null;
+    }
+    const side = raw.side === "short" ? "short" : "long";
+    const outcome = ["open", "win", "loss", "be"].includes(raw.outcome) ? raw.outcome : "open";
+    const decimals = clampDecimals(raw.decimals !== undefined ? raw.decimals : 5);
+    const pipSize = Number(raw.pipSize) > 0 ? Number(raw.pipSize) : 0.0001;
+    const tickSize = Number(raw.tickSize) > 0 ? Number(raw.tickSize) : pipSize / 10;
+    const lots = Number.isFinite(Number(raw.lots)) && Number(raw.lots) >= 0 ? Number(raw.lots) : 0;
+    const pipValue = Number.isFinite(Number(raw.pipValue)) && Number(raw.pipValue) >= 0 ? Number(raw.pipValue) : 0;
+    const slPrice = Number.isFinite(Number(raw.slPrice)) ? Number(raw.slPrice) : null;
+    const tpPrice = Number.isFinite(Number(raw.tpPrice)) ? Number(raw.tpPrice) : null;
+    const slPips = Number.isFinite(Number(raw.slPips)) ? Number(raw.slPips) : null;
+    const tpPips = Number.isFinite(Number(raw.tpPips)) ? Number(raw.tpPips) : null;
+    const rr = Number.isFinite(Number(raw.rr)) ? Number(raw.rr) : null;
+    const plannedTpPnl = Number.isFinite(Number(raw.plannedTpPnl)) ? Number(raw.plannedTpPnl) : null;
+    const plannedSlPnl = Number.isFinite(Number(raw.plannedSlPnl)) ? Number(raw.plannedSlPnl) : null;
+    let realizedPnl = 0;
+    if (Number.isFinite(Number(raw.realizedPnl))) {
+      realizedPnl = Number(raw.realizedPnl);
+    } else if (outcome === "win" && plannedTpPnl !== null) {
+      realizedPnl = plannedTpPnl;
+    } else if (outcome === "loss" && plannedSlPnl !== null) {
+      realizedPnl = plannedSlPnl;
+    }
+
+    const createdAt = Number.isFinite(Number(raw.createdAt)) && Number(raw.createdAt) > 0
+      ? Number(raw.createdAt)
+      : Date.now();
+    const symbolRaw = String(raw.symbol || "EURUSD").trim().toUpperCase().slice(0, 18);
+
+    return {
+      id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : generateJournalId(),
+      createdAt,
+      symbol: symbolRaw || "EURUSD",
+      preset: PRESETS[raw.preset] ? raw.preset : "custom",
+      side,
+      session: String(raw.session || "Off-Session").trim().slice(0, 32) || "Off-Session",
+      outcome,
+      entry: entryNum,
+      slPrice,
+      tpPrice,
+      slPips,
+      tpPips,
+      lots,
+      pipSize,
+      tickSize,
+      decimals,
+      pipValue,
+      rr,
+      plannedTpPnl,
+      plannedSlPnl,
+      realizedPnl,
+      note: String(raw.note || "").trim().slice(0, 160)
+    };
+  }
+
+  function readJournalStorage() {
+    try {
+      const testKey = "__tp_sl_storage_probe__";
+      window.localStorage.setItem(testKey, "1");
+      window.localStorage.removeItem(testKey);
+      state.journalStorageOk = true;
+    } catch (e) {
+      state.journalStorageOk = false;
+      return state.journalEntries.slice();
+    }
+
+    try {
+      const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+      if (!raw) {
+        return [];
+      }
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.entries) ? parsed.entries : []);
+      const cleaned = [];
+      const seen = new Set();
+      list.forEach((item) => {
+        const clean = sanitizeJournalEntry(item);
+        if (clean && !seen.has(clean.id)) {
+          seen.add(clean.id);
+          cleaned.push(clean);
+        }
+      });
+      cleaned.sort((a, b) => b.createdAt - a.createdAt);
+      return cleaned;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeJournalStorage(entries) {
+    try {
+      const serialized = JSON.stringify(entries);
+      window.localStorage.setItem(JOURNAL_STORAGE_KEY, serialized);
+      const verify = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+      if (verify !== serialized) {
+        state.journalStorageOk = false;
+        return false;
+      }
+      state.journalStorageOk = true;
+      state.journalLastSavedAt = Date.now();
+      return true;
+    } catch (e) {
+      state.journalStorageOk = false;
+      return false;
+    }
+  }
+
+  function updateJournalStorageBadge() {
+    const count = state.journalEntries.length;
+    if (state.journalStorageOk) {
+      els.journalStorageBadge.textContent = `Saved locally · ${count}`;
+      els.journalStorageBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm tabular";
+    } else {
+      els.journalStorageBadge.textContent = `Memory only · ${count}`;
+      els.journalStorageBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm tabular";
+    }
+
+    if (state.journalLastSavedAt) {
+      const d = new Date(state.journalLastSavedAt);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      els.journalLastSaved.textContent = `Last saved ${hh}:${mm}:${ss}`;
+    } else if (count > 0) {
+      els.journalLastSaved.textContent = "Loaded from browser storage";
+    } else {
+      els.journalLastSaved.textContent = "Stored in localStorage across reloads";
+    }
+  }
+
+  function showJournalFeedback(text, isWarning = false) {
+    els.journalSaveFeedback.textContent = text;
+    els.journalSaveFeedback.className = isWarning
+      ? "text-label-sm text-fg-warning"
+      : "text-label-sm text-fg-success";
+    els.journalSaveFeedback.classList.remove("hidden");
+    if (journalFeedbackTimer) {
+      window.clearTimeout(journalFeedbackTimer);
+    }
+    journalFeedbackTimer = window.setTimeout(() => {
+      els.journalSaveFeedback.classList.add("hidden");
+    }, 2200);
+  }
+
+  function updateJournalDraftPreview() {
+    if (!els.journalDraftPreview) {
+      return;
+    }
+    const snap = state.lastSnap;
+    const symbol = (els.journalSymbolInput ? els.journalSymbolInput.value : "").trim().toUpperCase() || PRESET_SYMBOLS[state.preset] || "EURUSD";
+    if (!snap || !snap.valid) {
+      els.journalDraftPreview.textContent = "Enter valid Entry, SL, and TP values to log a setup.";
+      return;
+    }
+    const dec = snap.spec.decimals;
+    const sideLabel = state.side === "long" ? "LONG" : "SHORT";
+    const slText = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, dec) : "--";
+    const tpText = Number.isFinite(snap.tpPrice) ? formatFixed(snap.tpPrice, dec) : "--";
+    const rrText = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
+    const lotsText = Number.isFinite(snap.spec.lots) ? formatNumber(snap.spec.lots, 2) : "0.00";
+    els.journalDraftPreview.textContent = `${sideLabel} ${symbol} · Entry ${formatFixed(snap.entry, dec)} · SL ${slText} · TP ${tpText} · ${lotsText} lots · R:R ${rrText}`;
+  }
+
+  function formatJournalDate(ts) {
+    const d = new Date(ts);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mon = months[d.getMonth()];
+    const day = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${mon} ${day}, ${hh}:${mm}`;
+  }
+
+  function renderJournalStats() {
+    const all = state.journalEntries;
+    const openCount = all.filter((e) => e.outcome === "open").length;
+    const closed = all.filter((e) => e.outcome !== "open");
+    const wins = closed.filter((e) => e.outcome === "win");
+    const losses = closed.filter((e) => e.outcome === "loss");
+    const bes = closed.filter((e) => e.outcome === "be");
+
+    els.journalStatCount.textContent = String(all.length);
+    els.journalStatOpen.textContent = `${openCount} open · ${closed.length} closed`;
+
+    if (closed.length > 0) {
+      const decided = wins.length + losses.length;
+      const winRate = decided > 0 ? (wins.length / decided) * 100 : 0;
+      els.journalStatWinRate.textContent = `${formatNumber(winRate, 1)}%`;
+    } else {
+      els.journalStatWinRate.textContent = "--";
+    }
+    els.journalStatRecord.textContent = `${wins.length}W / ${losses.length}L / ${bes.length}BE`;
+
+    let netPnl = 0;
+    let grossProfit = 0;
+    let grossLoss = 0;
+    closed.forEach((e) => {
+      const val = Number.isFinite(e.realizedPnl) ? e.realizedPnl : 0;
+      netPnl += val;
+      if (val > 0) {
+        grossProfit += val;
+      } else if (val < 0) {
+        grossLoss += Math.abs(val);
+      }
+    });
+
+    els.journalStatNetPnl.textContent = formatMoney(netPnl);
+    if (netPnl > 0) {
+      els.journalStatNetPnl.className = "text-headline-sm font-mono tabular text-fg-success";
+    } else if (netPnl < 0) {
+      els.journalStatNetPnl.className = "text-headline-sm font-mono tabular text-fg-danger";
+    } else {
+      els.journalStatNetPnl.className = "text-headline-sm font-mono tabular text-fg-primary";
+    }
+
+    const pfText = grossLoss > 0 ? formatNumber(grossProfit / grossLoss, 2) : (grossProfit > 0 ? "Inf" : "--");
+    els.journalStatFactor.textContent = `PF ${pfText} · Gross +$${formatNumber(grossProfit, 2)}`;
+
+    const rrItems = all.filter((e) => Number.isFinite(e.rr) && e.rr > 0);
+    if (rrItems.length > 0) {
+      const avgRr = rrItems.reduce((acc, item) => acc + item.rr, 0) / rrItems.length;
+      els.journalStatAvgRr.textContent = `1 : ${formatNumber(avgRr, 2)}`;
+    } else {
+      els.journalStatAvgRr.textContent = "--";
+    }
+    els.journalStatExpectancy.textContent = closed.length > 0
+      ? `Avg closed ${formatMoney(netPnl / closed.length)}`
+      : "Avg closed --";
+  }
+
+  function renderJournalTable() {
+    const query = state.journalSearch.trim().toLowerCase();
+    const filtered = state.journalEntries.filter((entry) => {
+      if (state.journalFilter !== "all" && entry.outcome !== state.journalFilter) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const haystack = `${entry.symbol} ${entry.side} ${entry.session} ${entry.note}`.toLowerCase();
+      return haystack.includes(query);
+    });
+
+    const hasEntries = state.journalEntries.length > 0;
+    if (hasEntries) {
+      els.journalClearBtn.classList.remove("hidden");
+    } else {
+      els.journalClearBtn.classList.add("hidden");
+      els.journalCancelClearBtn.classList.add("hidden");
+      state.journalClearConfirming = false;
+    }
+
+    els.journalTableBody.innerHTML = "";
+
+    if (filtered.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      cell.className = "calc-journal-empty";
+      cell.textContent = hasEntries
+        ? "No trades match the current filter or search query."
+        : "No trades logged yet. Configure a setup above and click Save Trade.";
+      row.appendChild(cell);
+      els.journalTableBody.appendChild(row);
+      return;
+    }
+
+    filtered.forEach((entry) => {
+      const tr = document.createElement("tr");
+      tr.dataset.entryId = entry.id;
+
+      const tdDate = document.createElement("td");
+      const dateDiv = document.createElement("div");
+      dateDiv.className = "font-mono text-body-sm text-fg-primary";
+      dateDiv.textContent = formatJournalDate(entry.createdAt);
+      const sessDiv = document.createElement("div");
+      sessDiv.className = "text-body-sm text-fg-secondary";
+      sessDiv.textContent = entry.session;
+      tdDate.appendChild(dateDiv);
+      tdDate.appendChild(sessDiv);
+
+      const tdPair = document.createElement("td");
+      const pairWrap = document.createElement("div");
+      pairWrap.className = "flex items-center justify-end gap-1.5";
+      const symSpan = document.createElement("span");
+      symSpan.className = "font-mono text-label-lg text-fg-primary";
+      symSpan.textContent = entry.symbol;
+      const sideBadge = document.createElement("span");
+      sideBadge.className = entry.side === "long"
+        ? "calc-badge-tp px-2 py-0.5 text-label-sm uppercase"
+        : "calc-badge-sl px-2 py-0.5 text-label-sm uppercase";
+      sideBadge.textContent = entry.side === "long" ? "LONG" : "SHORT";
+      pairWrap.appendChild(symSpan);
+      pairWrap.appendChild(sideBadge);
+      tdPair.appendChild(pairWrap);
+
+      const tdLevels = document.createElement("td");
+      const lvlTop = document.createElement("div");
+      lvlTop.className = "font-mono text-body-sm text-fg-primary";
+      lvlTop.textContent = formatFixed(entry.entry, entry.decimals);
+      const lvlSub = document.createElement("div");
+      lvlSub.className = "font-mono text-body-sm text-fg-secondary";
+      const slPart = entry.slPrice !== null ? `SL ${formatFixed(entry.slPrice, entry.decimals)}` : "SL --";
+      const tpPart = entry.tpPrice !== null ? `TP ${formatFixed(entry.tpPrice, entry.decimals)}` : "TP --";
+      lvlSub.textContent = `${slPart} · ${tpPart}`;
+      tdLevels.appendChild(lvlTop);
+      tdLevels.appendChild(lvlSub);
+
+      const tdSize = document.createElement("td");
+      const sizeDiv = document.createElement("div");
+      sizeDiv.className = "font-mono text-body-sm text-fg-primary";
+      sizeDiv.textContent = `${formatNumber(entry.lots, 2)} lots`;
+      const rrDiv = document.createElement("div");
+      rrDiv.className = "font-mono text-body-sm text-fg-secondary";
+      rrDiv.textContent = entry.rr !== null ? `R:R 1:${formatNumber(entry.rr, 2)}` : "R:R --";
+      tdSize.appendChild(sizeDiv);
+      tdSize.appendChild(rrDiv);
+
+      const tdOutcome = document.createElement("td");
+      const selectWrap = document.createElement("div");
+      selectWrap.className = "calc-select-wrap";
+      const outSelect = document.createElement("select");
+      outSelect.className = "calc-journal-outcome-select";
+      outSelect.dataset.outcome = entry.outcome;
+      outSelect.setAttribute("aria-label", `Outcome for ${entry.symbol}`);
+      [
+        { value: "open", label: "Open" },
+        { value: "win", label: "Win" },
+        { value: "loss", label: "Loss" },
+        { value: "be", label: "BE" }
+      ].forEach((optSpec) => {
+        const opt = document.createElement("option");
+        opt.value = optSpec.value;
+        opt.textContent = optSpec.label;
+        opt.selected = entry.outcome === optSpec.value;
+        outSelect.appendChild(opt);
+      });
+      outSelect.addEventListener("change", () => {
+        updateJournalEntryOutcome(entry.id, outSelect.value);
+      });
+      const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      chevron.setAttribute("class", "calc-select-chevron");
+      chevron.setAttribute("width", "12");
+      chevron.setAttribute("height", "12");
+      chevron.setAttribute("viewBox", "0 0 24 24");
+      chevron.setAttribute("fill", "none");
+      chevron.setAttribute("stroke", "currentColor");
+      chevron.setAttribute("stroke-width", "1.5");
+      chevron.setAttribute("aria-hidden", "true");
+      const chevPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      chevPath.setAttribute("d", "m6 9 6 6 6-6");
+      chevron.appendChild(chevPath);
+      selectWrap.appendChild(outSelect);
+      selectWrap.appendChild(chevron);
+      tdOutcome.appendChild(selectWrap);
+
+      const tdPnl = document.createElement("td");
+      if (entry.outcome === "open") {
+        tdPnl.className = "font-mono text-fg-secondary";
+        tdPnl.textContent = entry.plannedTpPnl !== null ? `Target ${formatMoney(entry.plannedTpPnl)}` : "Open";
+      } else {
+        const pnl = Number.isFinite(entry.realizedPnl) ? entry.realizedPnl : 0;
+        tdPnl.className = pnl > 0
+          ? "font-mono text-fg-success"
+          : (pnl < 0 ? "font-mono text-fg-danger" : "font-mono text-fg-secondary");
+        tdPnl.textContent = formatMoney(pnl);
+      }
+
+      const tdActions = document.createElement("td");
+      const actWrap = document.createElement("div");
+      actWrap.className = "flex flex-col items-end gap-1.5";
+      if (entry.note) {
+        const noteEl = document.createElement("div");
+        noteEl.className = "calc-journal-note-cell text-right";
+        noteEl.textContent = entry.note;
+        actWrap.appendChild(noteEl);
+      }
+      const btnRow = document.createElement("div");
+      btnRow.className = "flex items-center justify-end gap-1.5";
+
+      const loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.className = "calc-btn calc-btn-sm";
+      loadBtn.textContent = "Load";
+      loadBtn.addEventListener("click", () => loadJournalEntryIntoCalc(entry));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "calc-btn calc-btn-sm calc-btn-danger";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => deleteJournalEntry(entry.id));
+
+      btnRow.appendChild(loadBtn);
+      btnRow.appendChild(delBtn);
+      actWrap.appendChild(btnRow);
+      tdActions.appendChild(actWrap);
+
+      tr.appendChild(tdDate);
+      tr.appendChild(tdPair);
+      tr.appendChild(tdLevels);
+      tr.appendChild(tdSize);
+      tr.appendChild(tdOutcome);
+      tr.appendChild(tdPnl);
+      tr.appendChild(tdActions);
+      els.journalTableBody.appendChild(tr);
+    });
+  }
+
+  function renderJournal() {
+    updateJournalStorageBadge();
+    renderJournalStats();
+    renderJournalTable();
+  }
+
+  function persistAndRenderJournal() {
+    const ok = writeJournalStorage(state.journalEntries);
+    renderJournal();
+    return ok;
+  }
+
+  function logTradeFromCalculator(triggerBtn) {
+    const snap = computeSnapshot();
+    if (!snap.valid || !Number.isFinite(snap.entry) || snap.entry <= 0) {
+      showJournalFeedback("Enter valid Entry, SL, and TP first.", true);
+      return;
+    }
+
+    const symbolInput = (els.journalSymbolInput.value || "").trim().toUpperCase().slice(0, 18);
+    const symbol = symbolInput || PRESET_SYMBOLS[state.preset] || "EURUSD";
+    const sessionChoice = els.journalSessionSelect.value;
+    const resolvedSession = sessionChoice === "auto" ? state.activeKzName : sessionChoice;
+    const outcome = els.journalOutcomeSelect.value;
+    const customPnlRaw = els.journalCustomPnlInput.value.trim();
+    const customPnl = customPnlRaw === "" ? null : Number(customPnlRaw);
+    const note = els.journalNoteInput.value.trim().slice(0, 160);
+
+    let realizedPnl = 0;
+    if (customPnl !== null && Number.isFinite(customPnl)) {
+      realizedPnl = customPnl;
+    } else if (outcome === "win" && Number.isFinite(snap.tpPnl)) {
+      realizedPnl = snap.tpPnl;
+    } else if (outcome === "loss" && Number.isFinite(snap.slPnl)) {
+      realizedPnl = snap.slPnl;
+    }
+
+    const record = sanitizeJournalEntry({
+      id: generateJournalId(),
+      createdAt: Date.now(),
+      symbol,
+      preset: state.preset,
+      side: state.side,
+      session: resolvedSession,
+      outcome,
+      entry: snap.entry,
+      slPrice: Number.isFinite(snap.slPrice) ? snap.slPrice : null,
+      tpPrice: Number.isFinite(snap.tpPrice) ? snap.tpPrice : null,
+      slPips: Number.isFinite(snap.slPips) ? snap.slPips : null,
+      tpPips: Number.isFinite(snap.tpPips) ? snap.tpPips : null,
+      lots: snap.spec.lots,
+      pipSize: snap.spec.pipSize,
+      tickSize: snap.spec.tickSize,
+      decimals: snap.spec.decimals,
+      pipValue: snap.spec.pipValue,
+      rr: Number.isFinite(snap.rr) ? snap.rr : null,
+      plannedTpPnl: Number.isFinite(snap.tpPnl) ? snap.tpPnl : null,
+      plannedSlPnl: Number.isFinite(snap.slPnl) ? snap.slPnl : null,
+      realizedPnl,
+      note
+    });
+
+    if (!record) {
+      showJournalFeedback("Unable to save setup.", true);
+      return;
+    }
+
+    state.journalEntries.unshift(record);
+    const saved = persistAndRenderJournal();
+
+    els.journalCustomPnlInput.value = "";
+    els.journalNoteInput.value = "";
+    showJournalFeedback(saved ? "Saved locally" : "Saved in memory only", !saved);
+
+    if (triggerBtn) {
+      const labelEl = triggerBtn.querySelector("span") || triggerBtn;
+      const orig = labelEl.textContent;
+      labelEl.textContent = "Logged";
+      triggerBtn.disabled = true;
+      window.setTimeout(() => {
+        labelEl.textContent = orig;
+        triggerBtn.disabled = false;
+      }, 1100);
+    }
+  }
+
+  function updateJournalEntryOutcome(entryId, nextOutcome) {
+    const idx = state.journalEntries.findIndex((e) => e.id === entryId);
+    if (idx === -1) {
+      return;
+    }
+    const target = state.journalEntries[idx];
+    target.outcome = ["open", "win", "loss", "be"].includes(nextOutcome) ? nextOutcome : "open";
+    if (target.outcome === "win") {
+      target.realizedPnl = target.plannedTpPnl !== null ? target.plannedTpPnl : 0;
+    } else if (target.outcome === "loss") {
+      target.realizedPnl = target.plannedSlPnl !== null ? target.plannedSlPnl : 0;
+    } else {
+      target.realizedPnl = 0;
+    }
+    persistAndRenderJournal();
+  }
+
+  function deleteJournalEntry(entryId) {
+    state.journalEntries = state.journalEntries.filter((e) => e.id !== entryId);
+    persistAndRenderJournal();
+  }
+
+  function loadJournalEntryIntoCalc(entry) {
+    state.preset = PRESETS[entry.preset] ? entry.preset : "custom";
+    els.presetButtons.forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.preset === state.preset ? "true" : "false");
+    });
+    if (state.preset === "custom") {
+      els.calibrationDetails.open = true;
+    }
+    state.side = entry.side === "short" ? "short" : "long";
+    els.sideLongBtn.setAttribute("aria-pressed", state.side === "long" ? "true" : "false");
+    els.sideShortBtn.setAttribute("aria-pressed", state.side === "short" ? "true" : "false");
+
+    state.mode = "price";
+    updateModeLabels();
+
+    els.pipSizeInput.value = String(entry.pipSize);
+    els.tickSizeInput.value = String(entry.tickSize);
+    els.decimalsInput.value = String(entry.decimals);
+    els.entryPriceInput.value = formatFixed(entry.entry, entry.decimals);
+    els.slInput.value = entry.slPrice !== null ? formatFixed(entry.slPrice, entry.decimals) : "";
+    els.tpInput.value = entry.tpPrice !== null ? formatFixed(entry.tpPrice, entry.decimals) : "";
+    els.lotSizeInput.value = String(entry.lots);
+    els.pipValueInput.value = String(entry.pipValue);
+    els.journalSymbolInput.value = entry.symbol;
+    state.journalSymbolEdited = true;
+
+    calculate();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportJournalCsv() {
+    if (state.journalEntries.length === 0) {
+      showJournalFeedback("No trades to export.", true);
+      return;
+    }
+    const headers = [
+      "DateISO",
+      "Symbol",
+      "Side",
+      "Session",
+      "Outcome",
+      "Entry",
+      "StopLoss",
+      "TakeProfit",
+      "SLPips",
+      "TPPips",
+      "Lots",
+      "RR",
+      "RealizedPnL",
+      "Note"
+    ];
+    const escapeCsv = (val) => {
+      const s = val === null || val === undefined ? "" : String(val);
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const rows = state.journalEntries.map((e) => [
+      new Date(e.createdAt).toISOString(),
+      e.symbol,
+      e.side.toUpperCase(),
+      e.session,
+      e.outcome.toUpperCase(),
+      e.entry,
+      e.slPrice !== null ? e.slPrice : "",
+      e.tpPrice !== null ? e.tpPrice : "",
+      e.slPips !== null ? e.slPips : "",
+      e.tpPips !== null ? e.tpPips : "",
+      e.lots,
+      e.rr !== null ? roundTo(e.rr, 2) : "",
+      roundTo(e.realizedPnl, 2),
+      e.note
+    ].map(escapeCsv).join(","));
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadFile(`trading-journal-${stamp}.csv`, [headers.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
+    showJournalFeedback("CSV exported");
+  }
+
+  function exportJournalJson() {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      entries: state.journalEntries
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadFile(`trading-journal-backup-${stamp}.json`, JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+    showJournalFeedback("JSON backup downloaded");
+  }
+
+  function handleJournalImport(file) {
+    if (!file) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.entries) ? parsed.entries : null);
+        if (!list) {
+          showJournalFeedback("Invalid JSON backup file.", true);
+          return;
+        }
+        const existingMap = new Map(state.journalEntries.map((e) => [e.id, e]));
+        let added = 0;
+        list.forEach((rawItem) => {
+          const clean = sanitizeJournalEntry(rawItem);
+          if (clean && !existingMap.has(clean.id)) {
+            existingMap.set(clean.id, clean);
+            added += 1;
+          }
+        });
+        state.journalEntries = Array.from(existingMap.values()).sort((a, b) => b.createdAt - a.createdAt);
+        persistAndRenderJournal();
+        showJournalFeedback(`Restored ${added} trade${added === 1 ? "" : "s"}`);
+      } catch (e) {
+        showJournalFeedback("Could not parse JSON file.", true);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function initJournal() {
+    if (!state.journalSymbolEdited && els.journalSymbolInput && PRESET_SYMBOLS[state.preset]) {
+      els.journalSymbolInput.value = PRESET_SYMBOLS[state.preset];
+    }
+    state.journalEntries = readJournalStorage();
+    renderJournal();
+    updateJournalDraftPreview();
+
+    els.journalForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      logTradeFromCalculator(null);
+    });
+
+    if (els.stageLogTradeBtn) {
+      els.stageLogTradeBtn.addEventListener("click", () => {
+        logTradeFromCalculator(els.stageLogTradeBtn);
+      });
+    }
+
+    els.journalSymbolInput.addEventListener("input", () => {
+      state.journalSymbolEdited = els.journalSymbolInput.value.trim() !== "";
+      updateJournalDraftPreview();
+    });
+
+    els.journalFilterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.journalFilter = btn.dataset.journalFilter || "all";
+        els.journalFilterButtons.forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderJournalTable();
+      });
+    });
+
+    els.journalSearchInput.addEventListener("input", () => {
+      state.journalSearch = els.journalSearchInput.value;
+      renderJournalTable();
+    });
+
+    els.journalExportCsvBtn.addEventListener("click", exportJournalCsv);
+    els.journalExportJsonBtn.addEventListener("click", exportJournalJson);
+    els.journalImportJsonBtn.addEventListener("click", () => {
+      els.journalImportFile.value = "";
+      els.journalImportFile.click();
+    });
+    els.journalImportFile.addEventListener("change", () => {
+      if (els.journalImportFile.files && els.journalImportFile.files[0]) {
+        handleJournalImport(els.journalImportFile.files[0]);
+      }
+    });
+
+    const resetClearConfirm = () => {
+      state.journalClearConfirming = false;
+      els.journalClearBtn.textContent = "Clear All";
+      els.journalCancelClearBtn.classList.add("hidden");
+      if (journalClearTimer) {
+        window.clearTimeout(journalClearTimer);
+        journalClearTimer = null;
+      }
+    };
+
+    els.journalClearBtn.addEventListener("click", () => {
+      if (!state.journalClearConfirming) {
+        state.journalClearConfirming = true;
+        els.journalClearBtn.textContent = "Confirm Clear";
+        els.journalCancelClearBtn.classList.remove("hidden");
+        journalClearTimer = window.setTimeout(resetClearConfirm, 5000);
+        return;
+      }
+      state.journalEntries = [];
+      resetClearConfirm();
+      persistAndRenderJournal();
+      showJournalFeedback("Journal cleared");
+    });
+
+    els.journalCancelClearBtn.addEventListener("click", resetClearConfirm);
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === JOURNAL_STORAGE_KEY) {
+        state.journalEntries = readJournalStorage();
+        renderJournal();
+      }
+    });
+  }
+
+  restoreState();
+  initJournal();
+  window.setInterval(updateKillzones, 1000);
 })();
