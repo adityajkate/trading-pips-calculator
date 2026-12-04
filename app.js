@@ -13,7 +13,7 @@
 
   const PRESETS = {
     forex: {
-      label: "Forex 4-Dec",
+      label: "Forex Major",
       pipSize: 0.0001,
       tickSize: 0.00001,
       decimals: 5,
@@ -90,17 +90,18 @@
   };
 
   const KILLZONES = [
-    { id: "asian", name: "Asian", startHour: 20, startMin: 0, endHour: 24, endMin: 0 },
-    { id: "london-open", name: "London Open", startHour: 2, startMin: 0, endHour: 5, endMin: 0 },
-    { id: "ny-am", name: "New York AM", startHour: 7, startMin: 0, endHour: 10, endMin: 0 },
-    { id: "london-close", name: "London Close", startHour: 10, startMin: 0, endHour: 12, endMin: 0 },
-    { id: "ny-pm", name: "New York PM", startHour: 13, startMin: 30, endHour: 16, endMin: 0 }
+    { id: "asian", name: "Asian", short: "ASIAN", tiny: "AS", startHour: 20, startMin: 0, endHour: 24, endMin: 0 },
+    { id: "london-open", name: "London Open", short: "LDN OPEN", tiny: "LO", startHour: 2, startMin: 0, endHour: 5, endMin: 0 },
+    { id: "ny-am", name: "New York AM", short: "NY AM", tiny: "NA", startHour: 7, startMin: 0, endHour: 10, endMin: 0 },
+    { id: "london-close", name: "London Close", short: "CLOSE", tiny: "LC", startHour: 10, startMin: 0, endHour: 12, endMin: 0 },
+    { id: "ny-pm", name: "New York PM", short: "NY PM", tiny: "NP", startHour: 13, startMin: 30, endHour: 16, endMin: 0 }
   ];
 
   const state = {
     preset: "forex",
     side: "long",
     mode: "pips",
+    sizingMode: "risk",
     theme: "dark",
     kzTz: "local",
     kzSeason: "auto",
@@ -108,6 +109,10 @@
     lastSnap: null,
     rulerBounds: { topY: 26, bottomY: 198, topPrice: 1.095, bottomPrice: 1.083 },
     activeKzName: "Off-Session",
+    kzExpanded: false,
+    journalOpen: false,
+    lastTimelineKey: "",
+    preResetSnapshot: null,
     journalEntries: [],
     journalFilter: "all",
     journalSearch: "",
@@ -129,6 +134,9 @@
     kzTimelineTrack: document.getElementById("kzTimelineTrack"),
     kzNowNeedle: document.getElementById("kzNowNeedle"),
     kzGrid: document.getElementById("kzGrid"),
+    kzExpandBtn: document.getElementById("kzExpandBtn"),
+    kzExpandChevron: document.getElementById("kzExpandChevron"),
+    kzDrawer: document.getElementById("kzDrawer"),
     activeSpecSummary: document.getElementById("activeSpecSummary"),
     calibrationDetails: document.getElementById("calibrationDetails"),
     calibrationPreview: document.getElementById("calibrationPreview"),
@@ -157,8 +165,24 @@
     slQuickChips: document.getElementById("slQuickChips"),
     tpQuickChips: document.getElementById("tpQuickChips"),
     rrPresetButtons: Array.from(document.querySelectorAll("[data-rr]")),
+    sizingModeTabs: Array.from(document.querySelectorAll("[data-sizing]")),
+    riskSizingFields: document.getElementById("riskSizingFields"),
+    accountBalanceInput: document.getElementById("accountBalanceInput"),
+    riskPercentInput: document.getElementById("riskPercentInput"),
+    manualLotsWrap: document.getElementById("manualLotsWrap"),
+    manualImpliedRisk: document.getElementById("manualImpliedRisk"),
+    riskSizingReadout: document.getElementById("riskSizingReadout"),
+    calculatedLotsOutput: document.getElementById("calculatedLotsOutput"),
     lotSizeInput: document.getElementById("lotSizeInput"),
     pipValueInput: document.getElementById("pipValueInput"),
+    srStatusAnnouncer: document.getElementById("srStatusAnnouncer"),
+    resetUndoBar: document.getElementById("resetUndoBar"),
+    undoResetBtn: document.getElementById("undoResetBtn"),
+    dismissResetBtn: document.getElementById("dismissResetBtn"),
+    mobileSlPrice: document.getElementById("mobileSlPrice"),
+    mobileTpPrice: document.getElementById("mobileTpPrice"),
+    mobileLotsVal: document.getElementById("mobileLotsVal"),
+    mobileCopyBtn: document.getElementById("mobileCopyBtn"),
     validationAlert: document.getElementById("validationAlert"),
     validationText: document.getElementById("validationText"),
     copyTpBtn: document.getElementById("copyTpBtn"),
@@ -169,7 +193,10 @@
     slPriceOutput: document.getElementById("slPriceOutput"),
     slMetaOutput: document.getElementById("slMetaOutput"),
     rrOutput: document.getElementById("rrOutput"),
-    rrQualityBadge: document.getElementById("rrQualityBadge"),
+    stageLotsOutput: document.getElementById("stageLotsOutput"),
+    stageRiskOutput: document.getElementById("stageRiskOutput"),
+    breakdownDetails: document.getElementById("breakdownDetails"),
+    breakdownPreview: document.getElementById("breakdownPreview"),
     rulerHoverReadout: document.getElementById("rulerHoverReadout"),
     tradeBlueprintSvg: document.getElementById("tradeBlueprintSvg"),
     svgTickHigh: document.getElementById("svgTickHigh"),
@@ -193,11 +220,6 @@
     svgTpAxisText: document.getElementById("svgTpAxisText"),
     svgEntryAxisText: document.getElementById("svgEntryAxisText"),
     svgSlAxisText: document.getElementById("svgSlAxisText"),
-    riskShareBar: document.getElementById("riskShareBar"),
-    rewardShareBar: document.getElementById("rewardShareBar"),
-    ladderSlPrice: document.getElementById("ladderSlPrice"),
-    ladderEntryPrice: document.getElementById("ladderEntryPrice"),
-    ladderTpPrice: document.getElementById("ladderTpPrice"),
     rowTpPrice: document.getElementById("rowTpPrice"),
     rowTpPips: document.getElementById("rowTpPips"),
     rowTpTicks: document.getElementById("rowTpTicks"),
@@ -219,6 +241,13 @@
     rowRangePct: document.getElementById("rowRangePct"),
     rowRangeRr: document.getElementById("rowRangeRr"),
     stageLogTradeBtn: document.getElementById("stageLogTradeBtn"),
+    journalToggleBtn: document.getElementById("journalToggleBtn"),
+    journalToggleLabel: document.getElementById("journalToggleLabel"),
+    journalToggleChevron: document.getElementById("journalToggleChevron"),
+    journalDrawerBody: document.getElementById("journalDrawerBody"),
+    journalKpisWrap: document.getElementById("journalKpisWrap"),
+    journalControlsWrap: document.getElementById("journalControlsWrap"),
+    journalTableWrap: document.getElementById("journalTableWrap"),
     journalStorageBadge: document.getElementById("journalStorageBadge"),
     journalLastSaved: document.getElementById("journalLastSaved"),
     journalExportCsvBtn: document.getElementById("journalExportCsvBtn"),
@@ -255,6 +284,7 @@
         preset: state.preset,
         side: state.side,
         mode: state.mode,
+        sizingMode: state.sizingMode,
         theme: state.theme,
         kzTz: state.kzTz,
         kzSeason: state.kzSeason,
@@ -265,6 +295,8 @@
         entry: els.entryPriceInput.value,
         sl: els.slInput.value,
         tp: els.tpInput.value,
+        balance: els.accountBalanceInput.value,
+        riskPercent: els.riskPercentInput.value,
         lots: els.lotSizeInput.value,
         pipValue: els.pipValueInput.value
       };
@@ -313,6 +345,14 @@
     }
     const factor = Math.pow(10, clampDecimals(decimals));
     return Math.round((num + Number.EPSILON) * factor) / factor;
+  }
+
+  function floorTo(num, decimals) {
+    if (!Number.isFinite(num)) {
+      return NaN;
+    }
+    const factor = Math.pow(10, clampDecimals(decimals));
+    return Math.floor((num + 1e-9) * factor) / factor;
   }
 
   function formatFixed(num, decimals) {
@@ -365,15 +405,28 @@
     const pipSize = parsePositive(els.pipSizeInput);
     const tickSize = parsePositive(els.tickSizeInput);
     const decimals = clampDecimals(els.decimalsInput.value);
+    const balance = parsePositive(els.accountBalanceInput);
+    const riskPct = parsePositive(els.riskPercentInput);
     const lots = parsePositive(els.lotSizeInput);
     const pipValue = parsePositive(els.pipValueInput);
     return {
       pipSize: Number.isFinite(pipSize) && pipSize > 0 ? pipSize : NaN,
       tickSize: Number.isFinite(tickSize) && tickSize > 0 ? tickSize : NaN,
       decimals,
+      balance: Number.isFinite(balance) && balance >= 0 ? balance : 0,
+      riskPct: Number.isFinite(riskPct) && riskPct >= 0 ? riskPct : 0,
       lots: Number.isFinite(lots) && lots >= 0 ? lots : 0,
       pipValue: Number.isFinite(pipValue) && pipValue >= 0 ? pipValue : 0
     };
+  }
+
+  function formatPlainRr(rr) {
+    if (!Number.isFinite(rr) || rr <= 0) {
+      return "--";
+    }
+    const rounded = roundTo(rr, 2);
+    const str = Number.isInteger(rounded) ? String(rounded) : String(parseFloat(rounded.toFixed(2)));
+    return `1:${str}`;
   }
 
   function renderQuickChips() {
@@ -418,7 +471,7 @@
     const modeConfig = {
       pips: { unit: "PIPS", slLabel: "Stop Loss (Pips)", tpLabel: "Take Profit (Pips)" },
       ticks: { unit: "TICKS", slLabel: "Stop Loss (Ticks)", tpLabel: "Take Profit (Ticks)" },
-      points: { unit: "PTS", slLabel: "Stop Loss (Points)", tpLabel: "Take Profit (Points)" },
+      points: { unit: "DIST", slLabel: "Stop Loss (Dist.)", tpLabel: "Take Profit (Dist.)" },
       price: { unit: "PRICE", slLabel: "Stop Loss Price", tpLabel: "Take Profit Price" }
     };
     const cfg = modeConfig[state.mode];
@@ -428,7 +481,7 @@
     els.tpInputLabel.querySelector("span").textContent = cfg.tpLabel;
 
     els.modeTabs.forEach((tab) => {
-      tab.setAttribute("aria-selected", tab.dataset.mode === state.mode ? "true" : "false");
+      tab.setAttribute("aria-pressed", tab.dataset.mode === state.mode ? "true" : "false");
     });
 
     renderQuickChips();
@@ -493,19 +546,34 @@
     }
 
     const warnings = [];
-    if (Number.isFinite(slPrice) && slPrice <= 0) {
+    const slSubZero = Number.isFinite(slPrice) && slPrice <= 0;
+    const tpSubZero = Number.isFinite(tpPrice) && tpPrice <= 0;
+    const slWrongSide = state.mode === "price" && Number.isFinite(slPoints) && slPoints <= 0;
+    const tpWrongSide = state.mode === "price" && Number.isFinite(tpPoints) && tpPoints <= 0;
+
+    if (slSubZero) {
       warnings.push("Stop Loss price is at or below zero.");
     }
-    if (Number.isFinite(tpPrice) && tpPrice <= 0) {
+    if (tpSubZero) {
       warnings.push("Take Profit price is at or below zero.");
     }
-    if (state.mode === "price") {
-      if (Number.isFinite(slPoints) && slPoints <= 0) {
-        warnings.push(isLong ? "For Long, Stop Loss price must be below Entry Price." : "For Short, Stop Loss price must be above Entry Price.");
-      }
-      if (Number.isFinite(tpPoints) && tpPoints <= 0) {
-        warnings.push(isLong ? "For Long, Take Profit price must be above Entry Price." : "For Short, Take Profit price must be below Entry Price.");
-      }
+    if (slWrongSide) {
+      warnings.push(isLong ? "For Long, Stop Loss price must be below Entry Price." : "For Short, Stop Loss price must be above Entry Price.");
+    }
+    if (tpWrongSide) {
+      warnings.push(isLong ? "For Long, Take Profit price must be above Entry Price." : "For Short, Take Profit price must be below Entry Price.");
+    }
+
+    const slLegInvalid = slSubZero || slWrongSide || (slRaw !== null && (!Number.isFinite(slRaw) || slRaw < 0));
+    const tpLegInvalid = tpSubZero || tpWrongSide || (tpRaw !== null && (!Number.isFinite(tpRaw) || tpRaw < 0));
+
+    if (slLegInvalid) {
+      slPrice = NaN;
+      slPoints = NaN;
+    }
+    if (tpLegInvalid) {
+      tpPrice = NaN;
+      tpPoints = NaN;
     }
 
     const slPips = Number.isFinite(slPoints) ? slPoints / spec.pipSize : NaN;
@@ -519,14 +587,34 @@
       ? tpPoints / slPoints
       : NaN;
 
-    const hasSizing = spec.lots > 0 && spec.pipValue > 0;
-    const slPnl = hasSizing && Number.isFinite(slPips) ? -(Math.abs(slPips) * spec.lots * spec.pipValue) : NaN;
-    const tpPnl = hasSizing && Number.isFinite(tpPips) ? Math.abs(tpPips) * spec.lots * spec.pipValue : NaN;
+    let effectiveLots = spec.lots;
+    let riskAmount = 0;
+    if (state.sizingMode === "risk") {
+      riskAmount = spec.balance * (spec.riskPct / 100);
+      if (Number.isFinite(slPips) && Math.abs(slPips) > 0 && spec.pipValue > 0 && riskAmount > 0) {
+        effectiveLots = floorTo(riskAmount / (Math.abs(slPips) * spec.pipValue), 2);
+      } else {
+        effectiveLots = 0;
+      }
+      spec.lots = effectiveLots;
+      if (Number.isFinite(slPips) && effectiveLots > 0 && spec.pipValue > 0) {
+        riskAmount = roundTo(Math.abs(slPips) * effectiveLots * spec.pipValue, 2);
+      }
+    } else if (Number.isFinite(slPips) && spec.pipValue > 0 && effectiveLots > 0) {
+      riskAmount = roundTo(Math.abs(slPips) * effectiveLots * spec.pipValue, 2);
+    }
+
+    const hasSizing = effectiveLots > 0 && spec.pipValue > 0;
+    const slPnl = hasSizing && Number.isFinite(slPips) ? -(Math.abs(slPips) * effectiveLots * spec.pipValue) : NaN;
+    const tpPnl = hasSizing && Number.isFinite(tpPips) ? Math.abs(tpPips) * effectiveLots * spec.pipValue : NaN;
 
     return {
       valid: true,
       warnings,
+      slLegInvalid,
+      tpLegInvalid,
       spec,
+      riskAmount,
       entry,
       slPrice,
       tpPrice,
@@ -704,14 +792,18 @@
     els.tpMetaOutput.textContent = "Enter price and target";
     els.slMetaOutput.textContent = "Enter price and stop";
     els.rrOutput.textContent = "--";
-    els.rrQualityBadge.textContent = "Pending";
-    els.rrQualityBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
-    els.riskShareBar.style.transform = "scaleX(0)";
-    els.riskShareBar.style.opacity = "0";
-    els.rewardShareBar.style.opacity = "0";
-    els.ladderSlPrice.textContent = "--";
-    els.ladderEntryPrice.textContent = "--";
-    els.ladderTpPrice.textContent = "--";
+    els.stageLotsOutput.textContent = "--";
+    els.stageRiskOutput.textContent = "Enter setup";
+    els.breakdownPreview.textContent = "--";
+    els.calculatedLotsOutput.textContent = "--";
+    if (els.mobileSlPrice) {
+      els.mobileSlPrice.textContent = "--";
+      els.mobileTpPrice.textContent = "--";
+      els.mobileLotsVal.textContent = "--";
+    }
+    if (els.manualImpliedRisk) {
+      els.manualImpliedRisk.textContent = "--";
+    }
     els.rowTpPrice.textContent = "--";
     els.rowTpPips.textContent = "--";
     els.rowTpTicks.textContent = "--";
@@ -737,7 +829,7 @@
     const pipText = Number.isFinite(spec.pipSize) ? spec.pipSize : "--";
     const tickText = Number.isFinite(spec.tickSize) ? spec.tickSize : "--";
     els.activeSpecSummary.textContent = `${presetLabel} · 1 pip = ${pipText} · 1 tick = ${tickText}`;
-    els.calibrationPreview.textContent = `${pipText} pip · ${tickText} tick · ${spec.decimals} dec`;
+    els.calibrationPreview.textContent = `${pipText} / ${tickText} · ${spec.decimals}d`;
   }
 
   function syncActiveQuickChips() {
@@ -761,6 +853,13 @@
     const entryValid = entryRaw !== null && Number.isFinite(entryRaw) && entryRaw > 0;
     els.entryPriceInput.setAttribute("aria-invalid", entryValid ? "false" : "true");
     els.entryInputGroup.setAttribute("data-invalid", entryValid ? "false" : "true");
+    els.pipSizeInput.setAttribute("aria-invalid", Number.isFinite(spec.pipSize) && spec.pipSize > 0 ? "false" : "true");
+    els.tickSizeInput.setAttribute("aria-invalid", Number.isFinite(spec.tickSize) && spec.tickSize > 0 ? "false" : "true");
+    els.accountBalanceInput.setAttribute("aria-invalid", Number.isFinite(spec.balance) && spec.balance >= 0 ? "false" : "true");
+    els.riskPercentInput.setAttribute("aria-invalid", Number.isFinite(spec.riskPct) && spec.riskPct >= 0 && spec.riskPct <= 100 ? "false" : "true");
+    els.pipValueInput.setAttribute("aria-invalid", Number.isFinite(spec.pipValue) && spec.pipValue >= 0 ? "false" : "true");
+    els.slInput.setAttribute("aria-invalid", snap.valid && snap.slLegInvalid ? "true" : "false");
+    els.tpInput.setAttribute("aria-invalid", snap.valid && snap.tpLegInvalid ? "true" : "false");
 
     if (state.side === "long") {
       els.directionBadge.textContent = "LONG";
@@ -786,50 +885,59 @@
     const slStr = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, dec) : "--";
     const entryStr = formatFixed(snap.entry, dec);
 
-    els.tpPriceOutput.textContent = tpStr;
     els.slPriceOutput.textContent = slStr;
+    els.tpPriceOutput.textContent = tpStr;
 
-    els.tpMetaOutput.textContent = Number.isFinite(snap.tpPips)
-      ? `${formatSigned(snap.tpPips, 1, " pips")} · ${formatSigned(snap.tpTicks, 0, " ticks")} · ${formatSigned(snap.tpPct, 2, "%")}`
-      : "No Take Profit entered";
+    const slPnlMeta = Number.isFinite(snap.slPnl) ? ` · ${formatMoney(snap.slPnl)}` : "";
+    const tpPnlMeta = Number.isFinite(snap.tpPnl) ? ` · ${formatMoney(snap.tpPnl)}` : "";
 
     els.slMetaOutput.textContent = Number.isFinite(snap.slPips)
-      ? `${formatSigned(-snap.slPips, 1, " pips")} · ${formatSigned(-snap.slTicks, 0, " ticks")} · ${formatSigned(-snap.slPct, 2, "%")}`
-      : "No Stop Loss entered";
+      ? `${formatSigned(-snap.slPips, 1, " pips")} · ${formatSigned(-snap.slTicks, 0, " ticks")} · ${formatSigned(-snap.slPct, 2, "%")}${slPnlMeta}`
+      : (snap.slLegInvalid ? "Invalid Stop Loss level" : "No Stop Loss entered");
 
-    if (Number.isFinite(snap.rr)) {
-      els.rrOutput.textContent = `1 : ${formatNumber(snap.rr, 2)}`;
-      if (snap.rr >= 2) {
-        els.rrQualityBadge.textContent = "Favorable";
-        els.rrQualityBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm";
-      } else if (snap.rr >= 1) {
-        els.rrQualityBadge.textContent = "Balanced";
-        els.rrQualityBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
-      } else {
-        els.rrQualityBadge.textContent = "Low R:R";
-        els.rrQualityBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm";
-      }
-      const total = snap.slPoints + snap.tpPoints;
-      const riskRatio = total > 0 ? snap.slPoints / total : 0.5;
-      els.riskShareBar.style.opacity = "1";
-      els.rewardShareBar.style.opacity = "1";
-      els.riskShareBar.style.transform = `scaleX(${riskRatio.toFixed(4)})`;
-    } else {
-      els.rrOutput.textContent = "--";
-      els.rrQualityBadge.textContent = "Pending";
-      els.rrQualityBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
-      const hasRisk = Number.isFinite(snap.slPoints) && snap.slPoints > 0;
-      const hasReward = Number.isFinite(snap.tpPoints) && snap.tpPoints > 0;
-      els.riskShareBar.style.opacity = hasRisk ? "1" : "0";
-      els.riskShareBar.style.transform = hasRisk ? "scaleX(1)" : "scaleX(0)";
-      els.rewardShareBar.style.opacity = hasReward ? "1" : "0";
+    els.tpMetaOutput.textContent = Number.isFinite(snap.tpPips)
+      ? `${formatSigned(snap.tpPips, 1, " pips")} · ${formatSigned(snap.tpTicks, 0, " ticks")} · ${formatSigned(snap.tpPct, 2, "%")}${tpPnlMeta}`
+      : (snap.tpLegInvalid ? "Invalid Take Profit level" : "No Take Profit entered");
+
+    const rrPlain = formatPlainRr(snap.rr);
+    els.rrOutput.textContent = rrPlain;
+
+    els.rrPresetButtons.forEach((btn) => {
+      const targetRr = Number(btn.dataset.rr);
+      const isMatch = Number.isFinite(snap.rr) && Math.abs(snap.rr - targetRr) < 0.01;
+      btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+    });
+
+    const lotsText = `${formatNumber(spec.lots, 2)} lots`;
+    els.stageLotsOutput.textContent = spec.lots > 0 ? lotsText : "--";
+    const pctVal = spec.balance > 0 && snap.riskAmount > 0 ? (snap.riskAmount / spec.balance) * 100 : 0;
+    els.stageRiskOutput.textContent = spec.lots > 0
+      ? `Risk $${formatNumber(snap.riskAmount, 2)}${spec.balance > 0 ? ` (${formatNumber(pctVal, 2)}%)` : ""}`
+      : (state.sizingMode === "risk" ? "Enter SL & $/pip" : "Enter lots");
+
+    if (els.mobileSlPrice) {
+      els.mobileSlPrice.textContent = slStr;
+      els.mobileTpPrice.textContent = tpStr;
+      els.mobileLotsVal.textContent = `${formatNumber(spec.lots, 2)}L`;
     }
 
-    renderSvgBlueprint(snap, tpStr, slStr, entryStr);
+    if (state.sizingMode === "risk") {
+      els.lotSizeInput.value = formatFixed(spec.lots, 2);
+      els.calculatedLotsOutput.textContent = spec.lots > 0
+        ? `${lotsText} · Risk $${formatNumber(snap.riskAmount, 2)}`
+        : "Enter SL & $/pip";
+    } else {
+      const riskVal = Number.isFinite(snap.slPnl) ? Math.abs(snap.slPnl) : 0;
+      const pctOfBal = spec.balance > 0 ? (riskVal / spec.balance) * 100 : 0;
+      els.manualImpliedRisk.textContent = `$${formatNumber(riskVal, 2)} (${formatNumber(pctOfBal, 2)}%)`;
+      els.calculatedLotsOutput.textContent = `${lotsText} · Risk $${formatNumber(riskVal, 2)}`;
+    }
 
-    els.ladderSlPrice.textContent = slStr;
-    els.ladderEntryPrice.textContent = entryStr;
-    els.ladderTpPrice.textContent = tpStr;
+    const slSumPnl = Number.isFinite(snap.slPnl) ? formatMoney(snap.slPnl) : "--";
+    const tpSumPnl = Number.isFinite(snap.tpPnl) ? formatMoney(snap.tpPnl) : "--";
+    els.breakdownPreview.textContent = `${lotsText} · ${rrPlain} · ${slSumPnl} / ${tpSumPnl}`;
+
+    renderSvgBlueprint(snap, tpStr, slStr, entryStr);
 
     els.rowTpPrice.textContent = tpStr;
     els.rowTpPips.textContent = Number.isFinite(snap.tpPips) ? formatSigned(snap.tpPips, 1) : "--";
@@ -854,7 +962,7 @@
       els.rowRangePips.textContent = formatNumber(totalPips, 1);
       els.rowRangeTicks.textContent = formatNumber(totalTicks, 0);
       els.rowRangePct.textContent = `${formatNumber(totalPct, 2)}%`;
-      els.rowRangeRr.textContent = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
+      els.rowRangeRr.textContent = Number.isFinite(snap.rr) ? formatPlainRr(snap.rr) : "--";
     } else {
       els.rowRangePoints.textContent = "--";
       els.rowRangePips.textContent = "--";
@@ -999,8 +1107,18 @@
     calculate();
   }
 
+  function announceStatus(message) {
+    if (!els.srStatusAnnouncer) {
+      return;
+    }
+    els.srStatusAnnouncer.textContent = "";
+    window.setTimeout(() => {
+      els.srStatusAnnouncer.textContent = message;
+    }, 20);
+  }
+
   function copyText(buttonEl, text) {
-    if (!text || text === "--") {
+    if (!text || text === "--" || buttonEl.dataset.copying === "1") {
       return;
     }
     const labelEl = buttonEl.querySelector("span") || buttonEl;
@@ -1008,17 +1126,18 @@
     const originalText = labelEl.textContent;
     const originalSvg = svgEl ? svgEl.innerHTML : "";
     const confirmCopy = () => {
+      buttonEl.dataset.copying = "1";
       labelEl.textContent = "Copied";
       if (svgEl) {
         svgEl.innerHTML = '<path d="M20 6 9 17l-5-5"></path>';
       }
-      buttonEl.disabled = true;
+      announceStatus(`Copied ${text}`);
       window.setTimeout(() => {
         labelEl.textContent = originalText;
         if (svgEl) {
           svgEl.innerHTML = originalSvg;
         }
-        buttonEl.disabled = false;
+        delete buttonEl.dataset.copying;
       }, 1200);
     };
 
@@ -1045,7 +1164,7 @@
     document.body.removeChild(ta);
   }
 
-  function copySummaryTicket() {
+  function copySummaryTicket(buttonEl = els.copySummaryBtn) {
     const snap = computeSnapshot();
     if (!snap.valid) {
       return;
@@ -1055,18 +1174,56 @@
     const entryStr = formatFixed(snap.entry, dec);
     const slStr = Number.isFinite(snap.slPrice) ? `${formatFixed(snap.slPrice, dec)} (${formatSigned(-snap.slPips, 1, " pips")})` : "--";
     const tpStr = Number.isFinite(snap.tpPrice) ? `${formatFixed(snap.tpPrice, dec)} (${formatSigned(snap.tpPips, 1, " pips")})` : "--";
-    const rrStr = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
-    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr} | R:R ${rrStr}`;
-    copyText(els.copySummaryBtn, summary);
+    const rrStr = formatPlainRr(snap.rr);
+    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr} | ${formatNumber(snap.spec.lots, 2)} lots | R:R ${rrStr}`;
+    copyText(buttonEl || els.copySummaryBtn, summary);
+  }
+
+  function syncSizingUi() {
+    const isRisk = state.sizingMode === "risk";
+    els.sizingModeTabs.forEach((tab) => {
+      tab.setAttribute("aria-pressed", tab.dataset.sizing === state.sizingMode ? "true" : "false");
+    });
+    if (isRisk) {
+      els.riskSizingFields.classList.remove("hidden");
+      els.riskSizingFields.classList.add("grid");
+      els.manualLotsWrap.classList.add("hidden");
+      els.manualLotsWrap.classList.remove("grid");
+    } else {
+      els.riskSizingFields.classList.add("hidden");
+      els.riskSizingFields.classList.remove("grid");
+      els.manualLotsWrap.classList.remove("hidden");
+      els.manualLotsWrap.classList.add("grid");
+    }
   }
 
   function resetAll() {
+    state.preResetSnapshot = {
+      preset: state.preset,
+      side: state.side,
+      mode: state.mode,
+      sizingMode: state.sizingMode,
+      kzTz: state.kzTz,
+      kzSeason: state.kzSeason,
+      manualUtcRaw: els.kzManualUtcInput.value,
+      pipSize: els.pipSizeInput.value,
+      tickSize: els.tickSizeInput.value,
+      decimals: els.decimalsInput.value,
+      entry: els.entryPriceInput.value,
+      sl: els.slInput.value,
+      tp: els.tpInput.value,
+      balance: els.accountBalanceInput.value,
+      riskPercent: els.riskPercentInput.value,
+      lots: els.lotSizeInput.value,
+      pipValue: els.pipValueInput.value
+    };
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch (e) {
     }
     state.side = "long";
     state.mode = "pips";
+    state.sizingMode = "risk";
     state.kzTz = "local";
     state.kzSeason = "auto";
     state.manualUtcMinutes = 0;
@@ -1076,12 +1233,66 @@
     els.kzManualUtcWrap.classList.add("hidden");
     els.kzManualUtcWrap.classList.remove("flex");
     els.calibrationDetails.open = false;
-    els.lotSizeInput.value = "0.10";
+    els.accountBalanceInput.value = "10000";
+    els.riskPercentInput.value = "1";
+    els.lotSizeInput.value = "0.50";
     els.sideLongBtn.setAttribute("aria-pressed", "true");
     els.sideShortBtn.setAttribute("aria-pressed", "false");
+    syncSizingUi();
     updateModeLabels();
     applyPreset("forex", true);
     updateKillzones();
+    if (els.resetUndoBar) {
+      els.resetUndoBar.classList.remove("hidden");
+      els.resetUndoBar.classList.add("flex");
+    }
+    announceStatus("Calculator reset to defaults.");
+  }
+
+  function undoReset() {
+    const prev = state.preResetSnapshot;
+    if (!prev) {
+      return;
+    }
+    state.preResetSnapshot = null;
+    state.preset = PRESETS[prev.preset] ? prev.preset : "forex";
+    state.side = prev.side === "short" ? "short" : "long";
+    state.mode = ["pips", "ticks", "points", "price"].includes(prev.mode) ? prev.mode : "pips";
+    state.sizingMode = prev.sizingMode === "manual" ? "manual" : "risk";
+    state.kzTz = prev.kzTz || "local";
+    state.kzSeason = prev.kzSeason || "auto";
+    els.kzSeasonSelect.value = state.kzSeason;
+    els.kzTzSelect.value = state.kzTz;
+    els.kzManualUtcInput.value = prev.manualUtcRaw || "+0:00";
+    const parsed = parseManualUtcOffset(els.kzManualUtcInput.value);
+    if (parsed !== null) {
+      state.manualUtcMinutes = parsed;
+    }
+    syncTzVisibility();
+    els.presetButtons.forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.preset === state.preset ? "true" : "false");
+    });
+    els.sideLongBtn.setAttribute("aria-pressed", state.side === "long" ? "true" : "false");
+    els.sideShortBtn.setAttribute("aria-pressed", state.side === "short" ? "true" : "false");
+    els.pipSizeInput.value = prev.pipSize;
+    els.tickSizeInput.value = prev.tickSize;
+    els.decimalsInput.value = prev.decimals;
+    els.entryPriceInput.value = prev.entry;
+    els.slInput.value = prev.sl;
+    els.tpInput.value = prev.tp;
+    els.accountBalanceInput.value = prev.balance;
+    els.riskPercentInput.value = prev.riskPercent;
+    els.lotSizeInput.value = prev.lots;
+    els.pipValueInput.value = prev.pipValue;
+    syncSizingUi();
+    updateModeLabels();
+    calculate();
+    updateKillzones();
+    if (els.resetUndoBar) {
+      els.resetUndoBar.classList.add("hidden");
+      els.resetUndoBar.classList.remove("flex");
+    }
+    announceStatus("Previous setup restored.");
   }
 
   function toggleTheme() {
@@ -1113,7 +1324,7 @@
 
   els.tradeBlueprintSvg.addEventListener("pointerleave", () => {
     els.svgHoverLine.style.opacity = "0";
-    els.rulerHoverReadout.textContent = "Hover ruler to inspect price";
+    els.rulerHoverReadout.textContent = "";
   });
 
   els.presetButtons.forEach((btn) => {
@@ -1164,7 +1375,18 @@
     });
   });
 
-  [els.entryPriceInput, els.slInput, els.tpInput, els.lotSizeInput, els.pipValueInput].forEach((input) => {
+  els.sizingModeTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const next = tab.dataset.sizing === "manual" ? "manual" : "risk";
+      if (next !== state.sizingMode) {
+        state.sizingMode = next;
+        syncSizingUi();
+        calculate();
+      }
+    });
+  });
+
+  [els.entryPriceInput, els.slInput, els.tpInput, els.accountBalanceInput, els.riskPercentInput, els.lotSizeInput, els.pipValueInput].forEach((input) => {
     input.addEventListener("input", calculate);
   });
 
@@ -1182,8 +1404,20 @@
     copyText(els.copySlBtn, els.slPriceOutput.textContent);
   });
 
-  els.copySummaryBtn.addEventListener("click", copySummaryTicket);
+  els.copySummaryBtn.addEventListener("click", () => copySummaryTicket(els.copySummaryBtn));
+  if (els.mobileCopyBtn) {
+    els.mobileCopyBtn.addEventListener("click", () => copySummaryTicket(els.mobileCopyBtn));
+  }
   els.resetBtn.addEventListener("click", resetAll);
+  if (els.undoResetBtn) {
+    els.undoResetBtn.addEventListener("click", undoReset);
+  }
+  if (els.dismissResetBtn) {
+    els.dismissResetBtn.addEventListener("click", () => {
+      els.resetUndoBar.classList.add("hidden");
+      els.resetUndoBar.classList.remove("flex");
+    });
+  }
   els.themeToggleBtn.addEventListener("click", toggleTheme);
 
   document.addEventListener("keydown", (e) => {
@@ -1204,8 +1438,8 @@
     } else if (e.key === "4") {
       convertInputsForMode("price");
     } else if (e.key === "c" || e.key === "C") {
-      copySummaryTicket();
-    } else if (e.key === "r" || e.key === "R") {
+      copySummaryTicket(els.copySummaryBtn);
+    } else if (e.shiftKey && e.key === "R") {
       resetAll();
     } else if (e.key === "j" || e.key === "J") {
       logTradeFromCalculator(null);
@@ -1435,11 +1669,57 @@
     return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
   }
 
+  function formatCompactDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const totalMin = Math.floor(totalSec / 60);
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hrs > 0) {
+      return `${hrs}h ${mins}m`;
+    }
+    if (mins > 0) {
+      return `${mins}m`;
+    }
+    return `${totalSec}s`;
+  }
+
+  function formatWeekendOpen(ms, timeZone) {
+    const date = new Date(ms);
+    if (timeZone === "manual-utc") {
+      const shifted = new Date(ms + state.manualUtcMinutes * 60000);
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const wday = days[shifted.getUTCDay()];
+      const hh = String(shifted.getUTCHours()).padStart(2, "0");
+      const mm = String(shifted.getUTCMinutes()).padStart(2, "0");
+      return `Opens ${wday} ${hh}:${mm}`;
+    }
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(date);
+    const map = {};
+    parts.forEach((p) => {
+      map[p.type] = p.value;
+    });
+    const hh = map.hour === "24" ? "00" : map.hour;
+    return `Opens ${map.weekday} ${hh}:${map.minute}`;
+  }
+
   function renderTimelineSpans(evaluated, nowMs, displayTz) {
-    els.kzTimelineTrack.querySelectorAll(".calc-timeline-span").forEach((n) => n.remove());
     const nowMins = getMinutesInDisplayTz(nowMs, displayTz);
     els.kzNowNeedle.style.left = `${((nowMins / 1440) * 100).toFixed(2)}%`;
 
+    const statusKey = evaluated.map((e) => `${e.kz.id}:${e.status}`).join("|");
+    const renderKey = `${Math.floor(nowMs / 60000)}|${displayTz}|${state.kzSeason}|${statusKey}`;
+    if (renderKey === state.lastTimelineKey) {
+      return;
+    }
+    state.lastTimelineKey = renderKey;
+
+    els.kzTimelineTrack.querySelectorAll(".calc-timeline-span").forEach((n) => n.remove());
     evaluated.forEach(({ kz, activeWindow, nextWindow, displayWindow, status }) => {
       const refWin = activeWindow || nextWindow || displayWindow;
       const startMin = getMinutesInDisplayTz(refWin.startMs, displayTz);
@@ -1447,12 +1727,23 @@
       const endMin = startMin + durationMin;
 
       const addSegment = (sMin, eMin) => {
+        const pctWidth = ((eMin - sMin) / 1440) * 100;
         const spanEl = document.createElement("div");
         spanEl.className = "calc-timeline-span";
         spanEl.dataset.status = status;
         spanEl.title = `${kz.name}: ${formatHm(refWin.startMs, displayTz)} - ${formatHm(refWin.endMs, displayTz)}`;
         spanEl.style.left = `${((sMin / 1440) * 100).toFixed(2)}%`;
-        spanEl.style.width = `${(((eMin - sMin) / 1440) * 100).toFixed(2)}%`;
+        spanEl.style.width = `${pctWidth.toFixed(2)}%`;
+        if (pctWidth >= 5.5) {
+          const desktopLabel = document.createElement("span");
+          desktopLabel.className = "hidden sm:inline";
+          desktopLabel.textContent = kz.short;
+          const mobileLabel = document.createElement("span");
+          mobileLabel.className = "sm:hidden";
+          mobileLabel.textContent = kz.tiny;
+          spanEl.appendChild(desktopLabel);
+          spanEl.appendChild(mobileLabel);
+        }
         els.kzTimelineTrack.insertBefore(spanEl, els.kzNowNeedle);
       };
 
@@ -1475,7 +1766,7 @@
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2 min-w-0">
           <span class="text-label-lg text-fg-primary truncate">${kz.name}</span>
-          <span data-kz-badge class="calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0">IDLE</span>
+          <span data-kz-badge class="hidden calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0"></span>
         </div>
         <div class="flex flex-col gap-0.5 min-w-0">
           <div data-kz-window class="text-title-sm font-mono tabular text-fg-primary truncate"></div>
@@ -1483,7 +1774,7 @@
         </div>
         <div class="flex flex-col gap-1.5 mt-auto">
           <div data-kz-countdown class="text-body-sm tabular text-fg-secondary truncate"></div>
-          <div class="calc-kz-progress" aria-hidden="true">
+          <div data-kz-progress class="hidden calc-kz-progress" aria-hidden="true">
             <div data-kz-fill class="calc-kz-progress__fill" style="transform: scaleX(0); opacity: 0"></div>
           </div>
         </div>
@@ -1545,16 +1836,26 @@
       });
     }
 
+    const ONE_DAY_MS = 24 * 3600 * 1000;
     if (fxClosed) {
-      els.kzStatusBadge.textContent = "Weekend · FX Closed";
-      els.kzStatusBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm";
+      const nextItem = evaluated.find((e) => e.kz.id === earliestNextId);
+      const openText = nextItem && nextItem.nextWindow ? `FX Closed · ${formatWeekendOpen(nextItem.nextWindow.startMs, displayTz)}` : "Weekend · FX Closed";
+      els.kzStatusBadge.textContent = openText;
+      els.kzStatusBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm tabular whitespace-nowrap";
     } else if (activeItems.length > 0) {
-      els.kzStatusBadge.textContent = `${activeItems.map((a) => a.kz.name).join(" + ")} Live`;
-      els.kzStatusBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm";
+      els.kzStatusBadge.textContent = `${activeItems.map((a) => a.kz.name).join(" + ")} Active`;
+      els.kzStatusBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm whitespace-nowrap";
     } else {
       const nextItem = evaluated.find((e) => e.kz.id === earliestNextId);
-      els.kzStatusBadge.textContent = nextItem ? `Next: ${nextItem.kz.name}` : "Off-Session";
-      els.kzStatusBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm";
+      if (nextItem && nextItem.nextWindow) {
+        const waitMs = nextItem.nextWindow.startMs - nowMs;
+        els.kzStatusBadge.textContent = waitMs > ONE_DAY_MS
+          ? `Next: ${nextItem.kz.name} · ${formatWeekendOpen(nextItem.nextWindow.startMs, displayTz)}`
+          : `Next: ${nextItem.kz.name} in ${formatCompactDuration(waitMs)}`;
+      } else {
+        els.kzStatusBadge.textContent = "Off-Session";
+      }
+      els.kzStatusBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm tabular whitespace-nowrap";
     }
 
     evaluated.forEach((item) => {
@@ -1567,6 +1868,7 @@
       const windowEl = card.querySelector("[data-kz-window]");
       const nyEl = card.querySelector("[data-kz-ny]");
       const countdownEl = card.querySelector("[data-kz-countdown]");
+      const progressWrapEl = card.querySelector("[data-kz-progress]");
       const fillEl = card.querySelector("[data-kz-fill]");
 
       const refWin = activeWindow || nextWindow || displayWindow;
@@ -1584,10 +1886,11 @@
         const progress = total > 0 ? Math.min(1, Math.max(0, (nowMs - activeWindow.startMs) / total)) : 0;
         item.status = "live";
         card.dataset.status = "live";
-        badgeEl.textContent = "LIVE";
+        badgeEl.textContent = "ACTIVE";
         badgeEl.className = "calc-badge-tp px-2 py-0.5 text-label-sm shrink-0";
         countdownEl.textContent = `Ends in ${formatDuration(remaining)}`;
         countdownEl.className = "text-body-sm tabular text-fg-success truncate";
+        progressWrapEl.classList.remove("hidden");
         fillEl.style.opacity = "1";
         fillEl.style.transform = `scaleX(${progress.toFixed(4)})`;
       } else if (kz.id === earliestNextId) {
@@ -1596,27 +1899,32 @@
         card.dataset.status = "next";
         badgeEl.textContent = "NEXT";
         badgeEl.className = "calc-badge-accent px-2 py-0.5 text-label-sm shrink-0";
-        countdownEl.textContent = `Starts in ${formatDuration(waitMs)}`;
+        countdownEl.textContent = (fxClosed || waitMs > ONE_DAY_MS)
+          ? formatWeekendOpen(nextWindow.startMs, displayTz)
+          : `In ${formatCompactDuration(waitMs)}`;
         countdownEl.className = "text-body-sm tabular text-fg-accent truncate";
+        progressWrapEl.classList.add("hidden");
         fillEl.style.opacity = "0";
         fillEl.style.transform = "scaleX(0)";
       } else if (nextWindow) {
         const waitMs = nextWindow.startMs - nowMs;
         item.status = "idle";
         card.dataset.status = "idle";
-        badgeEl.textContent = fxClosed ? "WKND" : "IDLE";
-        badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
-        countdownEl.textContent = `In ${formatDuration(waitMs)}`;
+        badgeEl.className = "hidden calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
+        countdownEl.textContent = (fxClosed || waitMs > ONE_DAY_MS)
+          ? formatWeekendOpen(nextWindow.startMs, displayTz)
+          : `In ${formatCompactDuration(waitMs)}`;
         countdownEl.className = "text-body-sm tabular text-fg-secondary truncate";
+        progressWrapEl.classList.add("hidden");
         fillEl.style.opacity = "0";
         fillEl.style.transform = "scaleX(0)";
       } else {
         item.status = "idle";
         card.dataset.status = "idle";
-        badgeEl.textContent = "IDLE";
-        badgeEl.className = "calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
+        badgeEl.className = "hidden calc-badge-neutral px-2 py-0.5 text-label-sm shrink-0";
         countdownEl.textContent = "Scheduled";
         countdownEl.className = "text-body-sm tabular text-fg-secondary truncate";
+        progressWrapEl.classList.add("hidden");
         fillEl.style.opacity = "0";
         fillEl.style.transform = "scaleX(0)";
       }
@@ -1680,7 +1988,12 @@
 
     initKillzonesDom();
 
+    if (els.breakdownDetails && window.matchMedia("(min-width: 1024px)").matches) {
+      els.breakdownDetails.open = true;
+    }
+
     if (!loaded || typeof loaded !== "object") {
+      syncSizingUi();
       updateModeLabels();
       applyPreset("forex", true);
       updateKillzones();
@@ -1689,6 +2002,9 @@
 
     if (loaded.theme) {
       applyTheme(loaded.theme);
+    }
+    if (loaded.sizingMode === "manual" || loaded.sizingMode === "risk") {
+      state.sizingMode = loaded.sizingMode;
     }
     if (loaded.kzSeason && ["auto", "winter", "summer"].includes(loaded.kzSeason)) {
       state.kzSeason = loaded.kzSeason;
@@ -1731,9 +2047,12 @@
     if (loaded.entry !== undefined) els.entryPriceInput.value = String(loaded.entry);
     if (loaded.sl !== undefined) els.slInput.value = String(loaded.sl);
     if (loaded.tp !== undefined) els.tpInput.value = String(loaded.tp);
+    if (loaded.balance !== undefined) els.accountBalanceInput.value = String(loaded.balance);
+    if (loaded.riskPercent !== undefined) els.riskPercentInput.value = String(loaded.riskPercent);
     if (loaded.lots !== undefined) els.lotSizeInput.value = String(loaded.lots);
     if (loaded.pipValue !== undefined) els.pipValueInput.value = String(loaded.pipValue);
 
+    syncSizingUi();
     updateModeLabels();
     calculate();
     updateKillzones();
@@ -1866,23 +2185,13 @@
   function updateJournalStorageBadge() {
     const count = state.journalEntries.length;
     if (state.journalStorageOk) {
-      els.journalStorageBadge.textContent = `Saved locally · ${count}`;
-      els.journalStorageBadge.className = "calc-badge-tp px-2 py-0.5 text-label-sm tabular";
+      els.journalStorageBadge.textContent = String(count);
+      els.journalStorageBadge.className = "calc-badge-neutral px-2 py-0.5 text-label-sm tabular whitespace-nowrap";
+      els.journalLastSaved.textContent = "Saved in this browser only. Back up to keep a copy.";
     } else {
       els.journalStorageBadge.textContent = `Memory only · ${count}`;
-      els.journalStorageBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm tabular";
-    }
-
-    if (state.journalLastSavedAt) {
-      const d = new Date(state.journalLastSavedAt);
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      const ss = String(d.getSeconds()).padStart(2, "0");
-      els.journalLastSaved.textContent = `Last saved ${hh}:${mm}:${ss}`;
-    } else if (count > 0) {
-      els.journalLastSaved.textContent = "Loaded from browser storage";
-    } else {
-      els.journalLastSaved.textContent = "Stored in localStorage across reloads";
+      els.journalStorageBadge.className = "calc-badge-warn px-2 py-0.5 text-label-sm tabular whitespace-nowrap";
+      els.journalLastSaved.textContent = "Browser storage blocked. Export JSON to keep a copy.";
     }
   }
 
@@ -1914,9 +2223,9 @@
     const sideLabel = state.side === "long" ? "LONG" : "SHORT";
     const slText = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, dec) : "--";
     const tpText = Number.isFinite(snap.tpPrice) ? formatFixed(snap.tpPrice, dec) : "--";
-    const rrText = Number.isFinite(snap.rr) ? `1:${formatNumber(snap.rr, 2)}` : "--";
+    const rrText = Number.isFinite(snap.rr) ? formatPlainRr(snap.rr) : "--";
     const lotsText = Number.isFinite(snap.spec.lots) ? formatNumber(snap.spec.lots, 2) : "0.00";
-    els.journalDraftPreview.textContent = `${sideLabel} ${symbol} · Entry ${formatFixed(snap.entry, dec)} · SL ${slText} · TP ${tpText} · ${lotsText} lots · R:R ${rrText}`;
+    els.journalDraftPreview.textContent = `${sideLabel} ${symbol} · SL ${slText} · Entry ${formatFixed(snap.entry, dec)} · TP ${tpText} · ${lotsText} lots · ${rrText}`;
   }
 
   function formatJournalDate(ts) {
@@ -1940,9 +2249,9 @@
     els.journalStatCount.textContent = String(all.length);
     els.journalStatOpen.textContent = `${openCount} open · ${closed.length} closed`;
 
-    if (closed.length > 0) {
-      const decided = wins.length + losses.length;
-      const winRate = decided > 0 ? (wins.length / decided) * 100 : 0;
+    const decided = wins.length + losses.length;
+    if (decided > 0) {
+      const winRate = (wins.length / decided) * 100;
       els.journalStatWinRate.textContent = `${formatNumber(winRate, 1)}%`;
     } else {
       els.journalStatWinRate.textContent = "--";
@@ -1977,7 +2286,7 @@
     const rrItems = all.filter((e) => Number.isFinite(e.rr) && e.rr > 0);
     if (rrItems.length > 0) {
       const avgRr = rrItems.reduce((acc, item) => acc + item.rr, 0) / rrItems.length;
-      els.journalStatAvgRr.textContent = `1 : ${formatNumber(avgRr, 2)}`;
+      els.journalStatAvgRr.textContent = formatPlainRr(avgRr);
     } else {
       els.journalStatAvgRr.textContent = "--";
     }
@@ -2001,23 +2310,36 @@
 
     const hasEntries = state.journalEntries.length > 0;
     if (hasEntries) {
+      els.journalKpisWrap.classList.remove("hidden");
+      els.journalControlsWrap.classList.remove("hidden");
+      els.journalControlsWrap.classList.add("flex");
+      els.journalTableWrap.classList.remove("hidden");
+      els.journalExportCsvBtn.classList.remove("hidden");
+      els.journalExportJsonBtn.classList.remove("hidden");
       els.journalClearBtn.classList.remove("hidden");
     } else {
+      els.journalKpisWrap.classList.add("hidden");
+      els.journalControlsWrap.classList.add("hidden");
+      els.journalControlsWrap.classList.remove("flex");
+      els.journalTableWrap.classList.add("hidden");
+      els.journalExportCsvBtn.classList.add("hidden");
+      els.journalExportJsonBtn.classList.add("hidden");
       els.journalClearBtn.classList.add("hidden");
       els.journalCancelClearBtn.classList.add("hidden");
       state.journalClearConfirming = false;
     }
 
     els.journalTableBody.innerHTML = "";
+    if (!hasEntries) {
+      return;
+    }
 
     if (filtered.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
       cell.colSpan = 7;
       cell.className = "calc-journal-empty";
-      cell.textContent = hasEntries
-        ? "No trades match the current filter or search query."
-        : "No trades logged yet. Configure a setup above and click Save Trade.";
+      cell.textContent = "No trades match the current filter or search query.";
       row.appendChild(cell);
       els.journalTableBody.appendChild(row);
       return;
@@ -2146,7 +2468,20 @@
       delBtn.type = "button";
       delBtn.className = "calc-btn calc-btn-sm calc-btn-danger";
       delBtn.textContent = "Delete";
-      delBtn.addEventListener("click", () => deleteJournalEntry(entry.id));
+      delBtn.addEventListener("click", () => {
+        if (delBtn.dataset.confirm !== "1") {
+          delBtn.dataset.confirm = "1";
+          delBtn.textContent = "Confirm?";
+          window.setTimeout(() => {
+            if (delBtn.isConnected) {
+              delete delBtn.dataset.confirm;
+              delBtn.textContent = "Delete";
+            }
+          }, 3500);
+          return;
+        }
+        deleteJournalEntry(entry.id);
+      });
 
       btnRow.appendChild(loadBtn);
       btnRow.appendChild(delBtn);
@@ -2168,6 +2503,20 @@
     updateJournalStorageBadge();
     renderJournalStats();
     renderJournalTable();
+  }
+
+  function setJournalDrawerOpen(isOpen) {
+    state.journalOpen = Boolean(isOpen);
+    els.journalToggleBtn.setAttribute("aria-expanded", state.journalOpen ? "true" : "false");
+    els.journalToggleLabel.textContent = state.journalOpen ? "Close Journal" : "Open Journal";
+    els.journalToggleChevron.classList.toggle("is-open", state.journalOpen);
+    if (state.journalOpen) {
+      els.journalDrawerBody.classList.remove("hidden");
+      els.journalDrawerBody.classList.add("flex");
+    } else {
+      els.journalDrawerBody.classList.add("hidden");
+      els.journalDrawerBody.classList.remove("flex");
+    }
   }
 
   function persistAndRenderJournal() {
@@ -2232,6 +2581,7 @@
     }
 
     state.journalEntries.unshift(record);
+    setJournalDrawerOpen(true);
     const saved = persistAndRenderJournal();
 
     els.journalCustomPnlInput.value = "";
@@ -2285,7 +2635,9 @@
     els.sideShortBtn.setAttribute("aria-pressed", state.side === "short" ? "true" : "false");
 
     state.mode = "price";
+    state.sizingMode = "manual";
     updateModeLabels();
+    syncSizingUi();
 
     els.pipSizeInput.value = String(entry.pipSize);
     els.tickSizeInput.value = String(entry.tickSize);
@@ -2335,26 +2687,31 @@
       "RealizedPnL",
       "Note"
     ];
-    const escapeCsv = (val) => {
+    const escapeCsvText = (val) => {
+      const s = val === null || val === undefined ? "" : String(val);
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const escapeCsvNum = (val) => {
       const s = val === null || val === undefined ? "" : String(val);
       return `"${s.replace(/"/g, '""')}"`;
     };
     const rows = state.journalEntries.map((e) => [
-      new Date(e.createdAt).toISOString(),
-      e.symbol,
-      e.side.toUpperCase(),
-      e.session,
-      e.outcome.toUpperCase(),
-      e.entry,
-      e.slPrice !== null ? e.slPrice : "",
-      e.tpPrice !== null ? e.tpPrice : "",
-      e.slPips !== null ? e.slPips : "",
-      e.tpPips !== null ? e.tpPips : "",
-      e.lots,
-      e.rr !== null ? roundTo(e.rr, 2) : "",
-      roundTo(e.realizedPnl, 2),
-      e.note
-    ].map(escapeCsv).join(","));
+      escapeCsvText(new Date(e.createdAt).toISOString()),
+      escapeCsvText(e.symbol),
+      escapeCsvText(e.side.toUpperCase()),
+      escapeCsvText(e.session),
+      escapeCsvText(e.outcome.toUpperCase()),
+      escapeCsvNum(e.entry),
+      escapeCsvNum(e.slPrice !== null ? e.slPrice : ""),
+      escapeCsvNum(e.tpPrice !== null ? e.tpPrice : ""),
+      escapeCsvNum(e.slPips !== null ? e.slPips : ""),
+      escapeCsvNum(e.tpPips !== null ? e.tpPips : ""),
+      escapeCsvNum(e.lots),
+      escapeCsvNum(e.rr !== null ? roundTo(e.rr, 2) : ""),
+      escapeCsvNum(roundTo(e.realizedPnl, 2)),
+      escapeCsvText(e.note)
+    ].join(","));
     const stamp = new Date().toISOString().slice(0, 10);
     downloadFile(`trading-journal-${stamp}.csv`, [headers.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
     showJournalFeedback("CSV exported");
@@ -2407,7 +2764,21 @@
     if (!state.journalSymbolEdited && els.journalSymbolInput && PRESET_SYMBOLS[state.preset]) {
       els.journalSymbolInput.value = PRESET_SYMBOLS[state.preset];
     }
+    if (els.kzExpandBtn && els.kzDrawer) {
+      els.kzExpandBtn.addEventListener("click", () => {
+        state.kzExpanded = !state.kzExpanded;
+        els.kzExpandBtn.setAttribute("aria-expanded", state.kzExpanded ? "true" : "false");
+        els.kzExpandChevron.classList.toggle("is-open", state.kzExpanded);
+        els.kzDrawer.classList.toggle("hidden", !state.kzExpanded);
+      });
+    }
+
+    els.journalToggleBtn.addEventListener("click", () => {
+      setJournalDrawerOpen(!state.journalOpen);
+    });
+
     state.journalEntries = readJournalStorage();
+    setJournalDrawerOpen(false);
     renderJournal();
     updateJournalDraftPreview();
 
