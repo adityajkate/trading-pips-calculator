@@ -6,358 +6,636 @@
   <title>TP &amp; SL Calculator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body class="bg-surface-sunken text-fg-primary">
-  <header class="calc-header">
-    <div class="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <span class="calc-brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 3v18"></path>
-            <rect x="4" y="7" width="6" height="8" rx="1"></rect>
-            <path d="M17 3v18"></path>
-            <rect x="14" y="10" width="6" height="6" rx="1"></rect>
-          </svg>
-        </span>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-title-md text-fg-primary truncate">TP &amp; SL Calculator</h1>
-            <span class="calc-badge-tp px-2 py-0.5 text-label-sm">Live</span>
+  <div class="calc-shell min-h-dvh flex flex-col">
+    <header class="calc-header">
+      <div class="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="calc-brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 3v18"></path>
+              <rect x="4" y="7" width="6" height="8" rx="1"></rect>
+              <path d="M17 3v18"></path>
+              <rect x="14" y="10" width="6" height="6" rx="1"></rect>
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="text-headline-sm text-fg-primary truncate">TP &amp; SL Calculator</h1>
+              <span class="calc-badge-tp px-2 py-0.5 text-label-sm uppercase">Live</span>
+            </div>
+            <p id="activeSpecSummary" class="text-body-sm text-fg-secondary tabular truncate">Forex 4-Dec · 1 pip = 0.0001 · 1 tick = 0.00001</p>
           </div>
-          <p id="activeSpecSummary" class="text-body-sm text-fg-secondary tabular truncate">Forex 4-Dec · 1 pip = 0.0001 · 1 tick = 0.00001</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="resetBtn" type="button" class="calc-btn calc-btn-sm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-          <span>Reset</span>
-        </button>
-        <button id="themeToggleBtn" type="button" class="calc-btn calc-btn-sm" aria-pressed="true" aria-label="Switch color theme">
-          <svg id="themeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-          <span id="themeLabel">Dark</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
-    <section class="calc-surface p-4 sm:p-5 flex flex-col gap-3.5 min-w-0" aria-labelledby="killzonesHeading">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-          <h2 id="killzonesHeading" class="text-title-sm text-fg-primary">Market Killzones</h2>
-          <span id="kzStatusBadge" class="calc-badge-neutral px-2 py-0.5 text-label-sm">Checking</span>
-          <span id="kzClockDisplay" class="text-body-sm font-mono tabular text-fg-secondary"></span>
-        </div>
-        <div id="kzTzGroup" class="flex flex-wrap items-center gap-1" role="group" aria-label="Killzone timezone">
-          <button type="button" class="calc-chip" data-kz-tz="local" aria-pressed="true">Local</button>
-          <button type="button" class="calc-chip" data-kz-tz="America/New_York" aria-pressed="false">NY ET</button>
-          <button type="button" class="calc-chip" data-kz-tz="UTC" aria-pressed="false">UTC</button>
-          <button type="button" class="calc-chip" data-kz-tz="Europe/London" aria-pressed="false">London</button>
-          <button type="button" class="calc-chip" data-kz-tz="Asia/Kolkata" aria-pressed="false">IST</button>
-        </div>
-      </div>
-
-      <div id="kzGrid" class="calc-kz-grid"></div>
-    </section>
-
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-5 items-start">
-      <section class="calc-surface p-5 sm:p-6 flex flex-col gap-5 min-w-0" aria-labelledby="orderSetupHeading">
-        <div class="flex items-center justify-between gap-2 pb-3 calc-divider-bottom">
-          <div>
-            <h2 id="orderSetupHeading" class="text-title-md text-fg-primary">Order Parameters</h2>
-            <p class="text-body-sm text-fg-secondary">Press L for Long or S for Short</p>
-          </div>
-          <span id="directionBadge" class="calc-badge-tp px-2.5 py-1 text-label-sm">LONG</span>
         </div>
 
-        <div class="calc-segmented grid-cols-2" role="group" aria-label="Trade direction">
-          <button id="sideLongBtn" type="button" class="calc-segmented__item calc-side-long" data-side="long" aria-pressed="true">
-            <span aria-hidden="true">&#9650;</span>
-            <span>Long (Buy)</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="resetBtn" type="button" class="calc-btn calc-btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Reset</span>
           </button>
-          <button id="sideShortBtn" type="button" class="calc-segmented__item calc-side-short" data-side="short" aria-pressed="false">
-            <span aria-hidden="true">&#9660;</span>
-            <span>Short (Sell)</span>
+          <button id="themeToggleBtn" type="button" class="calc-btn calc-btn-sm" aria-pressed="true" aria-label="Switch color theme">
+            <svg id="themeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span id="themeLabel">Dark</span>
           </button>
         </div>
+      </div>
+    </header>
 
-        <div class="flex flex-col gap-2">
-          <span class="text-label-sm text-fg-secondary">Market Preset</span>
-          <div id="presetGroup" class="flex flex-wrap gap-1.5" role="group" aria-label="Market presets">
-            <button type="button" class="calc-chip" data-preset="forex" aria-pressed="true">Forex 4-Dec</button>
-            <button type="button" class="calc-chip" data-preset="jpy" aria-pressed="false">JPY Pairs</button>
-            <button type="button" class="calc-chip" data-preset="gold" aria-pressed="false">Gold XAU</button>
-            <button type="button" class="calc-chip" data-preset="indices" aria-pressed="false">Indices</button>
-            <button type="button" class="calc-chip" data-preset="crypto" aria-pressed="false">Crypto</button>
-            <button type="button" class="calc-chip" data-preset="custom" aria-pressed="false">Custom</button>
+    <main class="flex-1 flex flex-col">
+      <section class="calc-band p-5 sm:p-6 flex flex-col gap-4 min-w-0" aria-labelledby="killzonesHeading">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h2 id="killzonesHeading" class="text-title-md text-fg-primary">Market Killzones</h2>
+            <span id="kzStatusBadge" class="calc-badge-neutral px-2 py-0.5 text-label-sm">Checking</span>
+            <span id="kzSeasonBadge" class="calc-badge-neutral px-2 py-0.5 text-label-sm tabular">Winter · EST (UTC-5)</span>
+            <span id="kzClockDisplay" class="text-body-sm font-mono tabular text-fg-secondary"></span>
           </div>
-        </div>
 
-        <div class="flex flex-col gap-2 min-w-0">
-          <label for="entryPriceInput" class="text-label-sm text-fg-secondary">Entry Price</label>
-          <div id="entryInputGroup" class="calc-input-group" data-invalid="false">
-            <span class="calc-input-group__prefix">ENTRY</span>
-            <input id="entryPriceInput" type="number" step="any" min="0" inputmode="decimal" value="1.08500" placeholder="1.08500" class="calc-input-group__field font-mono text-numeric-lg">
-            <div class="calc-input-group__actions">
-              <button id="nudgeDownBtn" type="button" class="calc-input-group__step" aria-label="Decrease entry price by one pip">-1p</button>
-              <button id="nudgeUpBtn" type="button" class="calc-input-group__step" aria-label="Increase entry price by one pip">+1p</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="calc-select-wrap">
+              <label for="kzSeasonSelect" class="sr-only">New York DST Season</label>
+              <select id="kzSeasonSelect" class="calc-select" aria-label="New York DST season">
+                <option value="auto" selected>Season: Auto DST</option>
+                <option value="winter">Season: Winter (EST)</option>
+                <option value="summer">Season: Summer (EDT)</option>
+              </select>
+              <svg class="calc-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </div>
+
+            <div class="calc-select-wrap">
+              <label for="kzTzSelect" class="sr-only">Display Timezone</label>
+              <select id="kzTzSelect" class="calc-select" aria-label="Killzone display timezone">
+                <option value="local" selected>Zone: Local</option>
+                <option value="America/New_York">Zone: New York (ET)</option>
+                <option value="UTC">Zone: UTC</option>
+                <option value="Europe/London">Zone: London</option>
+                <option value="Asia/Kolkata">Zone: India (IST)</option>
+                <option value="manual-utc">Zone: Manual UTC</option>
+              </select>
+              <svg class="calc-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </div>
+
+            <div id="kzManualUtcWrap" class="hidden items-center gap-1.5">
+              <label for="kzManualUtcInput" class="sr-only">Manual UTC offset</label>
+              <div class="calc-input-group calc-manual-utc" data-invalid="false">
+                <span class="calc-input-group__prefix">UTC</span>
+                <input id="kzManualUtcInput" type="text" inputmode="text" value="+0:00" placeholder="+5:30 or -5" class="calc-input-group__field calc-input-compact font-mono" aria-label="Manual UTC offset">
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-col gap-2">
-          <span id="modeLabel" class="text-label-sm text-fg-secondary">Target Input Mode</span>
-          <div id="modeTabs" class="calc-segmented grid-cols-2 sm:grid-cols-4" role="tablist" aria-labelledby="modeLabel">
-            <button type="button" role="tab" class="calc-segmented__item" data-mode="pips" aria-selected="true">Pips</button>
-            <button type="button" role="tab" class="calc-segmented__item" data-mode="ticks" aria-selected="false">Ticks</button>
-            <button type="button" role="tab" class="calc-segmented__item" data-mode="points" aria-selected="false">Points</button>
-            <button type="button" role="tab" class="calc-segmented__item" data-mode="price" aria-selected="false">Exact Price</button>
+        <div class="calc-timeline" aria-label="24-hour market killzones timeline">
+          <div id="kzTimelineTrack" class="calc-timeline-track">
+            <div id="kzNowNeedle" class="calc-timeline-now" style="left: 50%"></div>
+          </div>
+          <div class="calc-timeline-ticks">
+            <span>00:00</span>
+            <span>04:00</span>
+            <span>08:00</span>
+            <span>12:00</span>
+            <span>16:00</span>
+            <span>20:00</span>
+            <span>24:00</span>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="calc-panel-sl p-3.5 flex flex-col gap-2.5 min-w-0">
-            <div class="flex items-center justify-between gap-2">
-              <label id="slInputLabel" for="slInput" class="text-label-lg text-fg-danger flex items-center gap-1">
-                <span aria-hidden="true">&#9660;</span>
-                <span>Stop Loss (Pips)</span>
-              </label>
-              <span id="slUnitTag" class="calc-badge-sl px-2 py-0.5 text-label-sm">PIPS</span>
-            </div>
-            <input id="slInput" type="number" step="any" min="0" inputmode="decimal" value="20" placeholder="20" class="calc-input px-3 font-mono text-numeric-lg">
-            <div id="slQuickChips" class="grid grid-cols-5 gap-1" role="group" aria-label="Stop loss quick values"></div>
-          </div>
-
-          <div class="calc-panel-tp p-3.5 flex flex-col gap-2.5 min-w-0">
-            <div class="flex items-center justify-between gap-2">
-              <label id="tpInputLabel" for="tpInput" class="text-label-lg text-fg-success flex items-center gap-1">
-                <span aria-hidden="true">&#9650;</span>
-                <span>Take Profit (Pips)</span>
-              </label>
-              <span id="tpUnitTag" class="calc-badge-tp px-2 py-0.5 text-label-sm">PIPS</span>
-            </div>
-            <input id="tpInput" type="number" step="any" min="0" inputmode="decimal" value="100" placeholder="100" class="calc-input px-3 font-mono text-numeric-lg">
-            <div id="tpQuickChips" class="grid grid-cols-5 gap-1" role="group" aria-label="Take profit quick values"></div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-4 calc-divider-top">
-          <span class="text-label-md text-fg-secondary">Set TP from SL by R:R</span>
-          <div id="rrPresetGroup" class="flex flex-wrap gap-1" role="group" aria-label="Risk to reward multipliers">
-            <button type="button" class="calc-chip" data-rr="1">1:1</button>
-            <button type="button" class="calc-chip" data-rr="1.5">1:1.5</button>
-            <button type="button" class="calc-chip" data-rr="2">1:2</button>
-            <button type="button" class="calc-chip" data-rr="3">1:3</button>
-            <button type="button" class="calc-chip" data-rr="5">1:5</button>
-          </div>
-        </div>
-
-        <div class="pt-4 calc-divider-top grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="flex flex-col gap-1 min-w-0">
-            <label for="pipSizeInput" class="text-label-sm text-fg-secondary">Pip Size</label>
-            <input id="pipSizeInput" type="number" step="any" min="0.0000001" inputmode="decimal" value="0.0001" class="calc-input calc-input-compact px-3 font-mono">
-          </div>
-          <div class="flex flex-col gap-1 min-w-0">
-            <label for="tickSizeInput" class="text-label-sm text-fg-secondary">Tick Size</label>
-            <input id="tickSizeInput" type="number" step="any" min="0.0000001" inputmode="decimal" value="0.00001" class="calc-input calc-input-compact px-3 font-mono">
-          </div>
-          <div class="flex flex-col gap-1 min-w-0">
-            <label for="decimalsInput" class="text-label-sm text-fg-secondary">Decimals</label>
-            <input id="decimalsInput" type="number" step="1" min="0" max="8" inputmode="numeric" value="5" class="calc-input calc-input-compact px-3 font-mono">
-          </div>
-        </div>
-
-        <div class="pt-4 calc-divider-top grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="flex flex-col gap-1 min-w-0">
-            <label for="lotSizeInput" class="text-label-sm text-fg-secondary">Position Size (Lots)</label>
-            <input id="lotSizeInput" type="number" step="any" min="0" inputmode="decimal" value="0.10" placeholder="0.10" class="calc-input calc-input-compact px-3 font-mono">
-          </div>
-          <div class="flex flex-col gap-1 min-w-0">
-            <label for="pipValueInput" class="text-label-sm text-fg-secondary">Value per Pip (1.0 Lot, $)</label>
-            <input id="pipValueInput" type="number" step="any" min="0" inputmode="decimal" value="10" placeholder="10" class="calc-input calc-input-compact px-3 font-mono">
-          </div>
-        </div>
+        <div id="kzGrid" class="calc-kz-strip"></div>
       </section>
 
-      <section class="flex flex-col gap-5 min-w-0" aria-labelledby="calculatedResultsHeading">
-        <h2 id="calculatedResultsHeading" class="sr-only">Calculated Results</h2>
-
-        <div id="validationAlert" class="hidden calc-surface p-3 border-line-warning bg-warning-subtle text-fg-warning text-body-md flex items-start gap-2" role="status" aria-live="polite">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 mt-0.5" aria-hidden="true">
-            <path d="M12 9v4"></path>
-            <path d="M12 17h.01"></path>
-            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path>
-          </svg>
-          <span id="validationText"></span>
-        </div>
-
-        <div class="calc-surface overflow-hidden">
-          <div class="calc-hero-split">
-            <article class="calc-hero-pane calc-hero-pane--tp flex flex-col gap-2 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-label-sm text-fg-success inline-flex items-center gap-1">
-                  <span aria-hidden="true">&#9650;</span>
-                  <span>Take Profit</span>
-                </span>
-                <button id="copyTpBtn" type="button" class="calc-btn calc-btn-sm" aria-label="Copy Take Profit price">
-                  <span>Copy</span>
-                </button>
-              </div>
-              <div id="tpPriceOutput" class="text-headline-md font-mono tabular text-fg-success truncate">1.09500</div>
-              <div id="tpMetaOutput" class="text-body-sm text-fg-secondary tabular">+100.0 pips · +1,000 ticks · +0.92%</div>
-            </article>
-
-            <article class="calc-hero-pane calc-hero-pane--sl flex flex-col gap-2 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-label-sm text-fg-danger inline-flex items-center gap-1">
-                  <span aria-hidden="true">&#9660;</span>
-                  <span>Stop Loss</span>
-                </span>
-                <button id="copySlBtn" type="button" class="calc-btn calc-btn-sm" aria-label="Copy Stop Loss price">
-                  <span>Copy</span>
-                </button>
-              </div>
-              <div id="slPriceOutput" class="text-headline-md font-mono tabular text-fg-danger truncate">1.08300</div>
-              <div id="slMetaOutput" class="text-body-sm text-fg-secondary tabular">-20.0 pips · -200 ticks · -0.18%</div>
-            </article>
-          </div>
-        </div>
-
-        <div class="calc-surface p-4 sm:p-5 flex flex-col gap-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-3">
-              <span class="text-label-sm text-fg-secondary">Execution Blueprint</span>
-              <span id="rrOutput" class="text-title-md font-mono tabular text-fg-primary">1 : 5.00</span>
-            </div>
-            <span id="rrQualityBadge" class="calc-badge-tp px-2 py-0.5 text-label-sm">Favorable</span>
+      <div class="calc-workbench flex-1">
+        <section class="calc-rail flex flex-col gap-5 min-w-0" aria-labelledby="orderSetupHeading">
+          <div class="flex items-center justify-between gap-2 pb-3 calc-divider-bottom">
+            <h2 id="orderSetupHeading" class="text-title-md text-fg-primary">Order Parameters</h2>
+            <span id="directionBadge" class="calc-badge-tp px-2.5 py-1 text-label-sm uppercase">LONG</span>
           </div>
 
-          <div class="calc-blueprint-wrap">
-            <svg id="tradeBlueprintSvg" class="calc-svg" viewBox="0 0 560 224" role="img" aria-label="Execution blueprint showing entry, take profit target, and stop loss trigger levels">
-              <line class="calc-svg__grid" x1="16" y1="36" x2="430" y2="36"></line>
-              <line class="calc-svg__grid" x1="16" y1="78" x2="430" y2="78"></line>
-              <line class="calc-svg__grid" x1="16" y1="120" x2="430" y2="120"></line>
-              <line class="calc-svg__grid" x1="16" y1="162" x2="430" y2="162"></line>
-              <line class="calc-svg__grid" x1="16" y1="196" x2="430" y2="196"></line>
-
-              <rect id="svgTpRect" class="calc-svg__tp-zone" x="16" y="28" width="414" height="122" rx="4"></rect>
-              <rect id="svgSlRect" class="calc-svg__sl-zone" x="16" y="150" width="414" height="44" rx="4"></rect>
-
-              <path id="svgHistoryPath" class="calc-svg__path" d="M 202 172 L 222 158 L 238 164 L 254 152 L 268 150"></path>
-              <path id="svgProjPath" class="calc-svg__proj" d="M 268 150 L 318 108 L 356 120 L 414 28"></path>
-
-              <line id="svgTpLine" class="calc-svg__tp-line" x1="16" y1="28" x2="442" y2="28"></line>
-              <line id="svgEntryLine" class="calc-svg__entry-line" x1="16" y1="150" x2="442" y2="150"></line>
-              <line id="svgSlLine" class="calc-svg__sl-line" x1="16" y1="194" x2="442" y2="194"></line>
-
-              <circle id="svgEntryDot" class="calc-svg__entry-dot" cx="268" cy="150" r="4.5"></circle>
-
-              <text id="svgTpCaption" class="calc-svg__label-tp" x="28" y="48">&#9650; TP +100.0 pips</text>
-              <text id="svgSlCaption" class="calc-svg__label-sl" x="28" y="180">&#9660; SL -20.0 pips</text>
-
-              <g id="svgTpTag" transform="translate(444, 16)">
-                <rect class="calc-svg__tp-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
-                <text id="svgTpAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.09500</text>
-              </g>
-              <g id="svgEntryTag" transform="translate(444, 138)">
-                <rect class="calc-svg__entry-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
-                <text id="svgEntryAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.08500</text>
-              </g>
-              <g id="svgSlTag" transform="translate(444, 182)">
-                <rect class="calc-svg__sl-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
-                <text id="svgSlAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.08300</text>
-              </g>
-            </svg>
-          </div>
-
-          <div class="calc-ladder-bar" role="img" aria-label="Proportional stop loss risk to take profit reward ratio bar">
-            <div id="rewardShareBar" class="calc-ladder-bar__reward" style="opacity: 1"></div>
-            <div id="riskShareBar" class="calc-ladder-bar__risk" style="transform: scaleX(0.1667)"></div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 text-body-sm tabular">
-            <div class="min-w-0">
-              <span class="text-label-sm text-fg-danger">SL</span>
-              <div id="ladderSlPrice" class="font-mono text-fg-primary truncate">1.08300</div>
-            </div>
-            <div class="text-center min-w-0">
-              <span class="text-label-sm text-fg-secondary">Entry</span>
-              <div id="ladderEntryPrice" class="font-mono text-fg-primary truncate">1.08500</div>
-            </div>
-            <div class="text-right min-w-0">
-              <span class="text-label-sm text-fg-success">TP</span>
-              <div id="ladderTpPrice" class="font-mono text-fg-primary truncate">1.09500</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="calc-surface overflow-hidden">
-          <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 calc-divider-bottom">
-            <h3 class="text-title-sm text-fg-primary">Level Breakdown</h3>
-            <button id="copySummaryBtn" type="button" class="calc-btn calc-btn-primary calc-btn-sm">
-              <span>Copy Ticket</span>
+          <div class="calc-segmented grid-cols-2" role="group" aria-label="Trade direction">
+            <button id="sideLongBtn" type="button" class="calc-segmented__item calc-side-long" data-side="long" aria-pressed="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7"></path>
+                <path d="M7 7h10v10"></path>
+              </svg>
+              <span>Long (Buy)</span>
+            </button>
+            <button id="sideShortBtn" type="button" class="calc-segmented__item calc-side-short" data-side="short" aria-pressed="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m7 7 10 10"></path>
+                <path d="M17 7v10H7"></path>
+              </svg>
+              <span>Short (Sell)</span>
             </button>
           </div>
-          <div class="overflow-x-auto">
-            <table class="calc-table">
-              <thead>
-                <tr>
-                  <th scope="col">Level</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Pips</th>
-                  <th scope="col">Ticks</th>
-                  <th scope="col">% Move</th>
-                  <th scope="col">Est. P&amp;L</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="text-fg-success">&#9650; TP</td>
-                  <td id="rowTpPrice" class="font-mono">—</td>
-                  <td id="rowTpPips">—</td>
-                  <td id="rowTpTicks">—</td>
-                  <td id="rowTpPct">—</td>
-                  <td id="rowTpPnl" class="text-fg-success">—</td>
-                </tr>
-                <tr>
-                  <td class="text-fg-secondary">Entry</td>
-                  <td id="rowEntryPrice" class="font-mono">—</td>
-                  <td id="rowEntryPips">0.0</td>
-                  <td id="rowEntryTicks">0</td>
-                  <td id="rowEntryPct">0.00%</td>
-                  <td id="rowEntryPnl">$0.00</td>
-                </tr>
-                <tr>
-                  <td class="text-fg-danger">&#9660; SL</td>
-                  <td id="rowSlPrice" class="font-mono">—</td>
-                  <td id="rowSlPips">—</td>
-                  <td id="rowSlTicks">—</td>
-                  <td id="rowSlPct">—</td>
-                  <td id="rowSlPnl" class="text-fg-danger">—</td>
-                </tr>
-                <tr>
-                  <td class="text-fg-secondary">Range</td>
-                  <td id="rowRangePoints" class="font-mono">—</td>
-                  <td id="rowRangePips">—</td>
-                  <td id="rowRangeTicks">—</td>
-                  <td id="rowRangePct">—</td>
-                  <td id="rowRangeRr">—</td>
-                </tr>
-              </tbody>
-            </table>
+
+          <div class="flex flex-col gap-2">
+            <span class="text-label-sm text-fg-secondary">Market Preset</span>
+            <div id="presetGroup" class="flex flex-wrap gap-1.5" role="group" aria-label="Market presets">
+              <button type="button" class="calc-chip" data-preset="forex" aria-pressed="true">Forex 4-Dec</button>
+              <button type="button" class="calc-chip" data-preset="jpy" aria-pressed="false">JPY Pairs</button>
+              <button type="button" class="calc-chip" data-preset="gold" aria-pressed="false">Gold XAU</button>
+              <button type="button" class="calc-chip" data-preset="indices" aria-pressed="false">Indices</button>
+              <button type="button" class="calc-chip" data-preset="crypto" aria-pressed="false">Crypto</button>
+              <button type="button" class="calc-chip" data-preset="custom" aria-pressed="false">Custom</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 min-w-0">
+            <label for="entryPriceInput" class="text-label-sm text-fg-secondary">Entry Price</label>
+            <div id="entryInputGroup" class="calc-input-group" data-invalid="false">
+              <span class="calc-input-group__prefix">ENTRY</span>
+              <input id="entryPriceInput" type="number" step="any" min="0" inputmode="decimal" value="1.08500" placeholder="1.08500" class="calc-input-group__field font-mono text-numeric-lg">
+              <div class="calc-input-group__actions">
+                <button id="nudgeDownBtn" type="button" class="calc-input-group__step" aria-label="Decrease entry price by one pip">-1p</button>
+                <button id="nudgeUpBtn" type="button" class="calc-input-group__step" aria-label="Increase entry price by one pip">+1p</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span id="modeLabel" class="text-label-sm text-fg-secondary">Target Input Mode</span>
+            <div id="modeTabs" class="calc-segmented grid-cols-2 sm:grid-cols-4" role="tablist" aria-labelledby="modeLabel">
+              <button type="button" role="tab" class="calc-segmented__item" data-mode="pips" aria-selected="true">Pips</button>
+              <button type="button" role="tab" class="calc-segmented__item" data-mode="ticks" aria-selected="false">Ticks</button>
+              <button type="button" role="tab" class="calc-segmented__item" data-mode="points" aria-selected="false">Points</button>
+              <button type="button" role="tab" class="calc-segmented__item" data-mode="price" aria-selected="false">Exact Price</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="calc-field-block p-3.5 flex flex-col gap-2.5 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <label id="slInputLabel" for="slInput" class="text-label-lg text-fg-danger inline-flex items-center gap-1.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14"></path>
+                    <path d="m19 12-7 7-7-7"></path>
+                  </svg>
+                  <span>Stop Loss (Pips)</span>
+                </label>
+                <span id="slUnitTag" class="calc-badge-sl px-2 py-0.5 text-label-sm uppercase">PIPS</span>
+              </div>
+              <input id="slInput" type="number" step="any" min="0" inputmode="decimal" value="20" placeholder="20" class="calc-input px-3 font-mono text-numeric-lg">
+              <div id="slQuickChips" class="grid grid-cols-5 gap-1" role="group" aria-label="Stop loss quick values"></div>
+            </div>
+
+            <div class="calc-field-block p-3.5 flex flex-col gap-2.5 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <label id="tpInputLabel" for="tpInput" class="text-label-lg text-fg-success inline-flex items-center gap-1.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 19V5"></path>
+                    <path d="m5 12 7-7 7 7"></path>
+                  </svg>
+                  <span>Take Profit (Pips)</span>
+                </label>
+                <span id="tpUnitTag" class="calc-badge-tp px-2 py-0.5 text-label-sm uppercase">PIPS</span>
+              </div>
+              <input id="tpInput" type="number" step="any" min="0" inputmode="decimal" value="100" placeholder="100" class="calc-input px-3 font-mono text-numeric-lg">
+              <div id="tpQuickChips" class="grid grid-cols-5 gap-1" role="group" aria-label="Take profit quick values"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-4 calc-divider-top">
+            <span class="text-label-md text-fg-secondary">Set TP from SL by R:R</span>
+            <div id="rrPresetGroup" class="flex flex-wrap gap-1" role="group" aria-label="Risk to reward multipliers">
+              <button type="button" class="calc-chip" data-rr="1">1:1</button>
+              <button type="button" class="calc-chip" data-rr="1.5">1:1.5</button>
+              <button type="button" class="calc-chip" data-rr="2">1:2</button>
+              <button type="button" class="calc-chip" data-rr="3">1:3</button>
+              <button type="button" class="calc-chip" data-rr="5">1:5</button>
+            </div>
+          </div>
+
+          <div class="pt-4 calc-divider-top grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1 min-w-0">
+              <label for="lotSizeInput" class="text-label-sm text-fg-secondary">Position Size (Lots)</label>
+              <input id="lotSizeInput" type="number" step="any" min="0" inputmode="decimal" value="0.10" placeholder="0.10" class="calc-input calc-input-compact px-3 font-mono">
+            </div>
+            <div class="flex flex-col gap-1 min-w-0">
+              <label for="pipValueInput" class="text-label-sm text-fg-secondary">Value per Pip (1.0 Lot, $)</label>
+              <input id="pipValueInput" type="number" step="any" min="0" inputmode="decimal" value="10" placeholder="10" class="calc-input calc-input-compact px-3 font-mono">
+            </div>
+          </div>
+
+          <details id="calibrationDetails" class="calc-details pt-3 calc-divider-top">
+            <summary class="calc-details__summary">
+              <span>Instrument Calibration</span>
+              <span class="inline-flex items-center gap-2 tabular font-mono text-body-sm">
+                <span id="calibrationPreview">0.0001 pip · 0.00001 tick · 5 dec</span>
+                <svg class="calc-details__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </span>
+            </summary>
+            <div class="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="pipSizeInput" class="text-label-sm text-fg-secondary">Pip Size</label>
+                <input id="pipSizeInput" type="number" step="any" min="0.0000001" inputmode="decimal" value="0.0001" class="calc-input calc-input-compact px-3 font-mono">
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="tickSizeInput" class="text-label-sm text-fg-secondary">Tick Size</label>
+                <input id="tickSizeInput" type="number" step="any" min="0.0000001" inputmode="decimal" value="0.00001" class="calc-input calc-input-compact px-3 font-mono">
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <label for="decimalsInput" class="text-label-sm text-fg-secondary">Decimals</label>
+                <input id="decimalsInput" type="number" step="1" min="0" max="8" inputmode="numeric" value="5" class="calc-input calc-input-compact px-3 font-mono">
+              </div>
+            </div>
+          </details>
+
+          <div class="pt-3 calc-divider-top flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-sm text-fg-secondary">
+            <span><kbd class="calc-kbd">L</kbd> Long</span>
+            <span><kbd class="calc-kbd">S</kbd> Short</span>
+            <span><kbd class="calc-kbd">1</kbd>-<kbd class="calc-kbd">4</kbd> Mode</span>
+            <span><kbd class="calc-kbd">C</kbd> Copy</span>
+            <span><kbd class="calc-kbd">R</kbd> Reset</span>
+            <span><kbd class="calc-kbd">J</kbd> Log</span>
+          </div>
+        </section>
+
+        <section class="calc-stage min-w-0" aria-labelledby="calculatedResultsHeading">
+          <h2 id="calculatedResultsHeading" class="sr-only">Calculated Results</h2>
+
+          <div id="validationAlert" class="hidden calc-stage-block bg-warning-subtle text-fg-warning text-body-md flex items-start gap-2" role="status" aria-live="polite">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 mt-0.5" aria-hidden="true">
+              <path d="M12 9v4"></path>
+              <path d="M12 17h.01"></path>
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path>
+            </svg>
+            <span id="validationText"></span>
+          </div>
+
+          <div class="calc-stage-block">
+            <div class="calc-hero-split">
+              <article class="calc-hero-pane flex flex-col gap-2.5 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-label-sm text-fg-success inline-flex items-center gap-1.5">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 19V5"></path>
+                      <path d="m5 12 7-7 7 7"></path>
+                    </svg>
+                    <span>Take Profit</span>
+                  </span>
+                  <button id="copyTpBtn" type="button" class="calc-btn calc-btn-sm" aria-label="Copy Take Profit price">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <div id="tpPriceOutput" class="calc-hero-figure font-mono text-fg-success truncate">1.09500</div>
+                <div id="tpMetaOutput" class="text-body-sm text-fg-secondary tabular">+100.0 pips · +1,000 ticks · +0.92%</div>
+              </article>
+
+              <article class="calc-hero-pane flex flex-col gap-2.5 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-label-sm text-fg-danger inline-flex items-center gap-1.5">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 5v14"></path>
+                      <path d="m19 12-7 7-7-7"></path>
+                    </svg>
+                    <span>Stop Loss</span>
+                  </span>
+                  <button id="copySlBtn" type="button" class="calc-btn calc-btn-sm" aria-label="Copy Stop Loss price">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <div id="slPriceOutput" class="calc-hero-figure font-mono text-fg-danger truncate">1.08300</div>
+                <div id="slMetaOutput" class="text-body-sm text-fg-secondary tabular">-20.0 pips · -200 ticks · -0.18%</div>
+              </article>
+            </div>
+          </div>
+
+          <div class="calc-stage-block flex flex-col gap-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-label-sm text-fg-secondary">Execution Ruler</span>
+                <span id="rrOutput" class="text-title-md font-mono tabular text-fg-primary">1 : 5.00</span>
+                <span id="rulerHoverReadout" class="text-body-sm font-mono tabular text-fg-secondary">Hover ruler to inspect price</span>
+              </div>
+              <span id="rrQualityBadge" class="calc-badge-tp px-2 py-0.5 text-label-sm">Favorable</span>
+            </div>
+
+            <div class="calc-blueprint-wrap">
+              <svg id="tradeBlueprintSvg" class="calc-svg" viewBox="0 0 560 228" role="img" aria-label="Interactive execution ruler showing entry, take profit target, and stop loss trigger levels">
+                <line class="calc-svg__grid" x1="16" y1="26" x2="430" y2="26"></line>
+                <line class="calc-svg__grid" x1="16" y1="69" x2="430" y2="69"></line>
+                <line class="calc-svg__grid" x1="16" y1="112" x2="430" y2="112"></line>
+                <line class="calc-svg__grid" x1="16" y1="155" x2="430" y2="155"></line>
+                <line class="calc-svg__grid" x1="16" y1="198" x2="430" y2="198"></line>
+                <line class="calc-svg__spine" x1="430" y1="18" x2="430" y2="206"></line>
+
+                <text id="svgTickHigh" class="calc-svg__tick-text" x="444" y="73">1.09200</text>
+                <text id="svgTickMid" class="calc-svg__tick-text" x="444" y="116">1.08900</text>
+                <text id="svgTickLow" class="calc-svg__tick-text" x="444" y="159">1.08600</text>
+
+                <rect id="svgTpRect" class="calc-svg__tp-zone" x="48" y="26" width="382" height="124" rx="4"></rect>
+                <rect id="svgSlRect" class="calc-svg__sl-zone" x="48" y="150" width="382" height="48" rx="4"></rect>
+
+                <path id="svgTpBracket" class="calc-svg__bracket-tp" d="M 42 26 H 32 V 150 H 42"></path>
+                <path id="svgSlBracket" class="calc-svg__bracket-sl" d="M 42 150 H 32 V 198 H 42"></path>
+
+                <line id="svgTpLine" class="calc-svg__tp-line" x1="48" y1="26" x2="442" y2="26"></line>
+                <line id="svgEntryLine" class="calc-svg__entry-line" x1="48" y1="150" x2="442" y2="150"></line>
+                <line id="svgSlLine" class="calc-svg__sl-line" x1="48" y1="198" x2="442" y2="198"></line>
+                <line id="svgHoverLine" class="calc-svg__hover-line" x1="48" y1="112" x2="442" y2="112"></line>
+
+                <circle id="svgEntryDot" class="calc-svg__entry-dot" cx="430" cy="150" r="4"></circle>
+
+                <text id="svgTpCaption" class="calc-svg__label-tp" x="60" y="46">TP +100.0 pips · +$100.00</text>
+                <text id="svgEntryCaption" class="calc-svg__label-entry" x="60" y="143">ENTRY · LONG</text>
+                <text id="svgSlCaption" class="calc-svg__label-sl" x="60" y="180">SL -20.0 pips · -$20.00</text>
+
+                <g id="svgTpTag" transform="translate(444, 14)">
+                  <rect class="calc-svg__tp-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
+                  <text id="svgTpAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.09500</text>
+                </g>
+                <g id="svgEntryTag" transform="translate(444, 138)">
+                  <rect class="calc-svg__entry-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
+                  <text id="svgEntryAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.08500</text>
+                </g>
+                <g id="svgSlTag" transform="translate(444, 186)">
+                  <rect class="calc-svg__sl-pill" x="0" y="0" width="102" height="24" rx="4"></rect>
+                  <text id="svgSlAxisText" class="calc-svg__pill-text" x="51" y="16" text-anchor="middle">1.08300</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="calc-ladder-bar" role="img" aria-label="Proportional stop loss risk to take profit reward ratio bar">
+              <div id="rewardShareBar" class="calc-ladder-bar__reward" style="opacity: 1"></div>
+              <div id="riskShareBar" class="calc-ladder-bar__risk" style="transform: scaleX(0.1667)"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-body-sm tabular">
+              <div class="min-w-0">
+                <span class="text-label-sm text-fg-danger">SL</span>
+                <div id="ladderSlPrice" class="font-mono text-fg-primary truncate">1.08300</div>
+              </div>
+              <div class="text-center min-w-0">
+                <span class="text-label-sm text-fg-secondary">Entry</span>
+                <div id="ladderEntryPrice" class="font-mono text-fg-primary truncate">1.08500</div>
+              </div>
+              <div class="text-right min-w-0">
+                <span class="text-label-sm text-fg-success">TP</span>
+                <div id="ladderTpPrice" class="font-mono text-fg-primary truncate">1.09500</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="calc-stage-block flex flex-col gap-3">
+            <div class="pb-3 flex flex-wrap items-center justify-between gap-2 calc-divider-bottom">
+              <h3 class="text-title-md text-fg-primary">Level Breakdown</h3>
+              <div class="flex items-center gap-2">
+                <button id="stageLogTradeBtn" type="button" class="calc-btn calc-btn-sm">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14"></path>
+                    <path d="M5 12h14"></path>
+                  </svg>
+                  <span>Log Trade</span>
+                </button>
+                <button id="copySummaryBtn" type="button" class="calc-btn calc-btn-primary calc-btn-sm">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>Copy Ticket</span>
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="calc-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Level</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Pips</th>
+                    <th scope="col">Ticks</th>
+                    <th scope="col">% Move</th>
+                    <th scope="col">Est. P&amp;L</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="text-fg-success">TP</td>
+                    <td id="rowTpPrice" class="font-mono">--</td>
+                    <td id="rowTpPips">--</td>
+                    <td id="rowTpTicks">--</td>
+                    <td id="rowTpPct">--</td>
+                    <td id="rowTpPnl" class="text-fg-success">--</td>
+                  </tr>
+                  <tr>
+                    <td class="text-fg-secondary">Entry</td>
+                    <td id="rowEntryPrice" class="font-mono">--</td>
+                    <td id="rowEntryPips">0.0</td>
+                    <td id="rowEntryTicks">0</td>
+                    <td id="rowEntryPct">0.00%</td>
+                    <td id="rowEntryPnl">$0.00</td>
+                  </tr>
+                  <tr>
+                    <td class="text-fg-danger">SL</td>
+                    <td id="rowSlPrice" class="font-mono">--</td>
+                    <td id="rowSlPips">--</td>
+                    <td id="rowSlTicks">--</td>
+                    <td id="rowSlPct">--</td>
+                    <td id="rowSlPnl" class="text-fg-danger">--</td>
+                  </tr>
+                  <tr>
+                    <td class="text-fg-secondary">Range</td>
+                    <td id="rowRangePoints" class="font-mono">--</td>
+                    <td id="rowRangePips">--</td>
+                    <td id="rowRangeTicks">--</td>
+                    <td id="rowRangePct">--</td>
+                    <td id="rowRangeRr">--</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="tradingJournalSection" class="calc-band p-5 sm:p-6 flex flex-col gap-5 min-w-0" aria-labelledby="journalHeading">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h2 id="journalHeading" class="text-title-md text-fg-primary">Trading Journal</h2>
+            <span id="journalStorageBadge" class="calc-badge-tp px-2 py-0.5 text-label-sm tabular">Saved locally · 0</span>
+            <span id="journalLastSaved" class="text-body-sm text-fg-secondary tabular"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="journalExportCsvBtn" type="button" class="calc-btn calc-btn-sm">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 21h14"></path>
+              </svg>
+              <span>CSV</span>
+            </button>
+            <button id="journalExportJsonBtn" type="button" class="calc-btn calc-btn-sm">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 21h14"></path>
+              </svg>
+              <span>Backup JSON</span>
+            </button>
+            <button id="journalImportJsonBtn" type="button" class="calc-btn calc-btn-sm">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 21V9"></path>
+                <path d="m17 14-5-5-5 5"></path>
+                <path d="M5 3h14"></path>
+              </svg>
+              <span>Restore</span>
+            </button>
+            <input id="journalImportFile" type="file" accept=".json,application/json" class="sr-only" aria-label="Import trading journal JSON backup">
+            <button id="journalClearBtn" type="button" class="calc-btn calc-btn-sm calc-btn-danger hidden">Clear All</button>
+            <button id="journalCancelClearBtn" type="button" class="calc-btn calc-btn-sm hidden">Cancel</button>
           </div>
         </div>
+
+        <div class="calc-journal-kpis" aria-label="Trading journal statistics">
+          <div class="calc-journal-kpi min-w-0">
+            <span class="text-label-sm text-fg-secondary">Logged Trades</span>
+            <div id="journalStatCount" class="text-headline-sm font-mono tabular text-fg-primary">0</div>
+            <div id="journalStatOpen" class="text-body-sm tabular text-fg-secondary">0 open · 0 closed</div>
+          </div>
+          <div class="calc-journal-kpi min-w-0">
+            <span class="text-label-sm text-fg-secondary">Win Rate</span>
+            <div id="journalStatWinRate" class="text-headline-sm font-mono tabular text-fg-primary">--</div>
+            <div id="journalStatRecord" class="text-body-sm tabular text-fg-secondary">0W / 0L / 0BE</div>
+          </div>
+          <div class="calc-journal-kpi min-w-0">
+            <span class="text-label-sm text-fg-secondary">Net Realized P&amp;L</span>
+            <div id="journalStatNetPnl" class="text-headline-sm font-mono tabular text-fg-primary">$0.00</div>
+            <div id="journalStatFactor" class="text-body-sm tabular text-fg-secondary">PF -- · Gross +$0.00</div>
+          </div>
+          <div class="calc-journal-kpi min-w-0">
+            <span class="text-label-sm text-fg-secondary">Planned Avg R:R</span>
+            <div id="journalStatAvgRr" class="text-headline-sm font-mono tabular text-fg-primary">--</div>
+            <div id="journalStatExpectancy" class="text-body-sm tabular text-fg-secondary">Avg closed --</div>
+          </div>
+        </div>
+
+        <form id="journalForm" class="calc-journal-composer flex flex-col gap-3.5" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div class="flex flex-col gap-1 lg:col-span-2 min-w-0">
+              <label for="journalSymbolInput" class="text-label-sm text-fg-secondary">Symbol / Pair</label>
+              <input id="journalSymbolInput" type="text" maxlength="18" value="EURUSD" placeholder="EURUSD" class="calc-input calc-input-compact px-3 font-mono uppercase">
+            </div>
+
+            <div class="flex flex-col gap-1 lg:col-span-2 min-w-0">
+              <label for="journalSessionSelect" class="text-label-sm text-fg-secondary">Session</label>
+              <div class="calc-select-wrap w-full">
+                <select id="journalSessionSelect" class="calc-select w-full">
+                  <option value="auto" selected>Auto Killzone</option>
+                  <option value="Asian">Asian</option>
+                  <option value="London Open">London Open</option>
+                  <option value="New York AM">New York AM</option>
+                  <option value="London Close">London Close</option>
+                  <option value="New York PM">New York PM</option>
+                  <option value="Off-Session">Off-Session</option>
+                </select>
+                <svg class="calc-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1 lg:col-span-2 min-w-0">
+              <label for="journalOutcomeSelect" class="text-label-sm text-fg-secondary">Outcome</label>
+              <div class="calc-select-wrap w-full">
+                <select id="journalOutcomeSelect" class="calc-select w-full">
+                  <option value="open" selected>Open</option>
+                  <option value="win">Win (Hit TP)</option>
+                  <option value="loss">Loss (Hit SL)</option>
+                  <option value="be">Breakeven ($0)</option>
+                </select>
+                <svg class="calc-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1 lg:col-span-2 min-w-0">
+              <label for="journalCustomPnlInput" class="text-label-sm text-fg-secondary">Realized P&amp;L ($)</label>
+              <input id="journalCustomPnlInput" type="number" step="any" placeholder="Auto from TP/SL" class="calc-input calc-input-compact px-3 font-mono">
+            </div>
+
+            <div class="flex flex-col gap-1 lg:col-span-4 min-w-0">
+              <label for="journalNoteInput" class="text-label-sm text-fg-secondary">Setup Notes</label>
+              <input id="journalNoteInput" type="text" maxlength="160" placeholder="Liquidity sweep, FVG, catalyst, mistake..." class="calc-input calc-input-compact px-3">
+            </div>
+          </div>
+
+          <div class="pt-3 calc-divider-top flex flex-wrap items-center justify-between gap-3">
+            <div id="journalDraftPreview" class="text-body-sm font-mono tabular text-fg-secondary min-w-0 truncate">Setup: LONG EURUSD · Entry 1.08500 · SL 1.08300 · TP 1.09500 · R:R 1:5.00</div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <span id="journalSaveFeedback" class="text-label-sm text-fg-success hidden" role="status" aria-live="polite">Saved</span>
+              <button id="logTradeBtn" type="submit" class="calc-btn calc-btn-primary calc-btn-sm">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <path d="M17 21v-8H7v8"></path>
+                  <path d="M7 3v5h8"></path>
+                </svg>
+                <span>Save Trade</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter journal entries">
+            <button type="button" class="calc-chip" data-journal-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="calc-chip" data-journal-filter="open" aria-pressed="false">Open</button>
+            <button type="button" class="calc-chip" data-journal-filter="win" aria-pressed="false">Wins</button>
+            <button type="button" class="calc-chip" data-journal-filter="loss" aria-pressed="false">Losses</button>
+            <button type="button" class="calc-chip" data-journal-filter="be" aria-pressed="false">BE</button>
+          </div>
+
+          <div class="w-full sm:w-64">
+            <label for="journalSearchInput" class="sr-only">Search trading journal</label>
+            <input id="journalSearchInput" type="search" placeholder="Search symbol, session, note..." class="calc-input calc-input-compact px-3">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="calc-table calc-journal-table">
+            <thead>
+              <tr>
+                <th scope="col">Date / Session</th>
+                <th scope="col">Pair &amp; Side</th>
+                <th scope="col">Entry / SL / TP</th>
+                <th scope="col">Size / R:R</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">P&amp;L</th>
+                <th scope="col">Notes &amp; Actions</th>
+              </tr>
+            </thead>
+            <tbody id="journalTableBody">
+              <tr>
+                <td colspan="7" class="calc-journal-empty">No trades logged yet. Configure a setup above and click Save Trade.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
-    </div>
-  </main>
+    </main>
+  </div>
 </body>
 </html>
