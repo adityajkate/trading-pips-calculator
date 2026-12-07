@@ -194,6 +194,35 @@
             </div>
           </div>
 
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="spreadInput" class="text-label-sm text-fg-secondary inline-flex items-center gap-1.5" title="Protective buffer in pips added beyond Stop Loss and Take Profit targets">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m7 15 5 5 5-5"></path>
+                  <path d="m7 9 5-5 5 5"></path>
+                </svg>
+                <span>Spread Buffer (Pips)</span>
+              </label>
+              <span id="spreadStatusBadge" class="calc-badge-neutral px-2 py-0.5 text-label-sm font-mono tabular whitespace-nowrap">0p Off</span>
+            </div>
+            <div id="spreadInputGroup" class="calc-input-group" data-invalid="false">
+              <span class="calc-input-group__addon">SPREAD</span>
+              <input id="spreadInput" type="number" step="any" min="0" inputmode="decimal" value="0" placeholder="0" class="calc-input-group__field text-numeric-lg">
+              <div class="calc-input-group__actions">
+                <button id="spreadDownBtn" type="button" class="calc-input-group__step whitespace-nowrap" aria-label="Decrease spread by half a pip">-0.5p</button>
+                <button id="spreadUpBtn" type="button" class="calc-input-group__step whitespace-nowrap" aria-label="Increase spread by half a pip">+0.5p</button>
+              </div>
+            </div>
+            <div id="spreadQuickChips" class="grid grid-cols-3 sm:grid-cols-6 gap-1" role="group" aria-label="Spread buffer quick values">
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="0" aria-pressed="true">0p</button>
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="0.5" aria-pressed="false">0.5p</button>
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="1" aria-pressed="false">1p</button>
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="1.5" aria-pressed="false">1.5p</button>
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="2" aria-pressed="false">2p</button>
+              <button type="button" class="calc-chip whitespace-nowrap" data-spread="3" aria-pressed="false">3p</button>
+            </div>
+          </div>
+
           <div class="flex flex-col gap-1.5">
             <span id="modeLabel" class="text-label-sm text-fg-secondary">Target Input Mode</span>
             <div id="modeTabs" class="calc-segmented calc-mode-tabs" role="group" aria-labelledby="modeLabel">
@@ -395,6 +424,7 @@
               <div class="flex items-center gap-3 flex-wrap min-w-0">
                 <span class="text-label-sm text-fg-secondary whitespace-nowrap">Execution Ruler</span>
                 <span id="rrOutput" class="calc-badge-neutral px-2 py-0.5 text-label-sm font-mono tabular whitespace-nowrap">1:5</span>
+                <button id="spreadStageBtn" type="button" class="calc-badge-neutral px-2 py-0.5 text-label-sm font-mono tabular whitespace-nowrap cursor-pointer" title="Jump to Spread Buffer input">Spread: 0p</button>
                 <span id="rulerHoverReadout" class="text-body-sm font-mono tabular text-fg-secondary truncate"></span>
               </div>
 
