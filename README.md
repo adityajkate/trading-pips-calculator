@@ -26,8 +26,9 @@ Enter an Entry Price, choose **Long (Buy)** or **Short (Sell)**, and define your
 - **Market Presets & Custom Calibration**
   - One-click presets for **Forex Major**, **JPY Pairs**, **Gold XAU**, **Indices**, **Crypto**, and **Custom**.
   - Live-editable **Pip Size**, **Tick Size**, and **Price Decimals** so any instrument can be calibrated accurately.
-- **Entry Price Micro-Steppers & Quick Presets**
+- **Entry Price Micro-Steppers & Spread Buffer**
   - Adjust Entry Price by `-1p` / `+1p` (`1` pip increments).
+  - Add an optional **Spread Buffer (Pips)** padded beyond SL and TP distances (`Long SL = SL - Spread`, `Short SL = SL + Spread`, plus buffered TP target), factored automatically into Stop Loss, Take Profit, P&L, R:R, and Risk-Based Lot Sizing.
   - Single-click SL/TP quick-pick chips and **R:R multipliers** (`1:1`, `1:1.5`, `1:2`, `1:3`, `1:5`) to derive TP from your current SL.
 - **Risk-Based Position Sizing, Execution Ruler & Collapsible Breakdown**
   - **Risk %** mode computes exact **Lot Size** (`0.01`-lot precision) from **Balance ($)**, **Risk (%)**, **Stop Loss pips**, and **$/Pip (1 Lot)** (for example, `$10,000` at `1%` risk with a `20`-pip stop at `$10`/pip = `0.50` lots), with a toggle to switch to **Manual Lots** anytime.
