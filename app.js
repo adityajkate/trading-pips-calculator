@@ -155,6 +155,13 @@
     entryPriceInput: document.getElementById("entryPriceInput"),
     nudgeDownBtn: document.getElementById("nudgeDownBtn"),
     nudgeUpBtn: document.getElementById("nudgeUpBtn"),
+    spreadInputGroup: document.getElementById("spreadInputGroup"),
+    spreadInput: document.getElementById("spreadInput"),
+    spreadStatusBadge: document.getElementById("spreadStatusBadge"),
+    spreadDownBtn: document.getElementById("spreadDownBtn"),
+    spreadUpBtn: document.getElementById("spreadUpBtn"),
+    spreadQuickButtons: Array.from(document.querySelectorAll("[data-spread]")),
+    spreadStageBtn: document.getElementById("spreadStageBtn"),
     modeTabs: Array.from(document.querySelectorAll("[data-mode]")),
     slInputLabel: document.getElementById("slInputLabel"),
     tpInputLabel: document.getElementById("tpInputLabel"),
@@ -293,6 +300,7 @@
         tickSize: els.tickSizeInput.value,
         decimals: els.decimalsInput.value,
         entry: els.entryPriceInput.value,
+        spread: els.spreadInput.value,
         sl: els.slInput.value,
         tp: els.tpInput.value,
         balance: els.accountBalanceInput.value,
@@ -405,6 +413,7 @@
     const pipSize = parsePositive(els.pipSizeInput);
     const tickSize = parsePositive(els.tickSizeInput);
     const decimals = clampDecimals(els.decimalsInput.value);
+    const spreadRaw = els.spreadInput ? parsePositive(els.spreadInput) : 0;
     const balance = parsePositive(els.accountBalanceInput);
     const riskPct = parsePositive(els.riskPercentInput);
     const lots = parsePositive(els.lotSizeInput);
@@ -413,6 +422,7 @@
       pipSize: Number.isFinite(pipSize) && pipSize > 0 ? pipSize : NaN,
       tickSize: Number.isFinite(tickSize) && tickSize > 0 ? tickSize : NaN,
       decimals,
+      spreadRaw: spreadRaw === null ? 0 : spreadRaw,
       balance: Number.isFinite(balance) && balance >= 0 ? balance : 0,
       riskPct: Number.isFinite(riskPct) && riskPct >= 0 ? riskPct : 0,
       lots: Number.isFinite(lots) && lots >= 0 ? lots : 0,
@@ -513,43 +523,46 @@
       return { valid: false, message: "Values cannot be negative." };
     }
 
+    if (!Number.isFinite(spec.spreadRaw) || spec.spreadRaw < 0) {
+      return { valid: false, message: "Spread must be zero or a positive number of pips." };
+    }
+
+    const spreadPips = spec.spreadRaw;
+    const spreadPoints = spreadPips * spec.pipSize;
     const isLong = state.side === "long";
-    let slPoints = NaN;
-    let tpPoints = NaN;
-    let slPrice = NaN;
-    let tpPrice = NaN;
+    let baseSlPoints = NaN;
+    let baseTpPoints = NaN;
 
     if (state.mode === "pips") {
-      slPoints = slRaw !== null ? slRaw * spec.pipSize : NaN;
-      tpPoints = tpRaw !== null ? tpRaw * spec.pipSize : NaN;
-      slPrice = Number.isFinite(slPoints) ? (isLong ? entry - slPoints : entry + slPoints) : NaN;
-      tpPrice = Number.isFinite(tpPoints) ? (isLong ? entry + tpPoints : entry - tpPoints) : NaN;
+      baseSlPoints = slRaw !== null ? slRaw * spec.pipSize : NaN;
+      baseTpPoints = tpRaw !== null ? tpRaw * spec.pipSize : NaN;
     } else if (state.mode === "ticks") {
-      slPoints = slRaw !== null ? slRaw * spec.tickSize : NaN;
-      tpPoints = tpRaw !== null ? tpRaw * spec.tickSize : NaN;
-      slPrice = Number.isFinite(slPoints) ? (isLong ? entry - slPoints : entry + slPoints) : NaN;
-      tpPrice = Number.isFinite(tpPoints) ? (isLong ? entry + tpPoints : entry - tpPoints) : NaN;
+      baseSlPoints = slRaw !== null ? slRaw * spec.tickSize : NaN;
+      baseTpPoints = tpRaw !== null ? tpRaw * spec.tickSize : NaN;
     } else if (state.mode === "points") {
-      slPoints = slRaw !== null ? slRaw : NaN;
-      tpPoints = tpRaw !== null ? tpRaw : NaN;
-      slPrice = Number.isFinite(slPoints) ? (isLong ? entry - slPoints : entry + slPoints) : NaN;
-      tpPrice = Number.isFinite(tpPoints) ? (isLong ? entry + tpPoints : entry - tpPoints) : NaN;
+      baseSlPoints = slRaw !== null ? slRaw : NaN;
+      baseTpPoints = tpRaw !== null ? tpRaw : NaN;
     } else {
-      slPrice = slRaw !== null ? slRaw : NaN;
-      tpPrice = tpRaw !== null ? tpRaw : NaN;
-      if (Number.isFinite(slPrice)) {
-        slPoints = isLong ? entry - slPrice : slPrice - entry;
+      const rawSlPrice = slRaw !== null ? slRaw : NaN;
+      const rawTpPrice = tpRaw !== null ? tpRaw : NaN;
+      if (Number.isFinite(rawSlPrice)) {
+        baseSlPoints = isLong ? entry - rawSlPrice : rawSlPrice - entry;
       }
-      if (Number.isFinite(tpPrice)) {
-        tpPoints = isLong ? tpPrice - entry : entry - tpPrice;
+      if (Number.isFinite(rawTpPrice)) {
+        baseTpPoints = isLong ? rawTpPrice - entry : entry - rawTpPrice;
       }
     }
+
+    let slPoints = Number.isFinite(baseSlPoints) ? baseSlPoints + spreadPoints : NaN;
+    let tpPoints = Number.isFinite(baseTpPoints) ? baseTpPoints + spreadPoints : NaN;
+    let slPrice = Number.isFinite(slPoints) ? (isLong ? entry - slPoints : entry + slPoints) : NaN;
+    let tpPrice = Number.isFinite(tpPoints) ? (isLong ? entry + tpPoints : entry - tpPoints) : NaN;
 
     const warnings = [];
     const slSubZero = Number.isFinite(slPrice) && slPrice <= 0;
     const tpSubZero = Number.isFinite(tpPrice) && tpPrice <= 0;
-    const slWrongSide = state.mode === "price" && Number.isFinite(slPoints) && slPoints <= 0;
-    const tpWrongSide = state.mode === "price" && Number.isFinite(tpPoints) && tpPoints <= 0;
+    const slWrongSide = state.mode === "price" && Number.isFinite(baseSlPoints) && baseSlPoints <= 0;
+    const tpWrongSide = state.mode === "price" && Number.isFinite(baseTpPoints) && baseTpPoints <= 0;
 
     if (slSubZero) {
       warnings.push("Stop Loss price is at or below zero.");
@@ -570,10 +583,12 @@
     if (slLegInvalid) {
       slPrice = NaN;
       slPoints = NaN;
+      baseSlPoints = NaN;
     }
     if (tpLegInvalid) {
       tpPrice = NaN;
       tpPoints = NaN;
+      baseTpPoints = NaN;
     }
 
     const slPips = Number.isFinite(slPoints) ? slPoints / spec.pipSize : NaN;
@@ -614,12 +629,16 @@
       slLegInvalid,
       tpLegInvalid,
       spec,
+      spreadPips,
+      spreadPoints,
       riskAmount,
       entry,
       slPrice,
       tpPrice,
       slPoints,
       tpPoints,
+      baseSlPoints,
+      baseTpPoints,
       slPips,
       tpPips,
       slTicks,
@@ -835,12 +854,31 @@
   function syncActiveQuickChips() {
     const slVal = parsePositive(els.slInput);
     const tpVal = parsePositive(els.tpInput);
+    const spreadVal = parsePositive(els.spreadInput);
+    const spreadNum = Number.isFinite(spreadVal) && spreadVal >= 0 ? spreadVal : 0;
     els.slQuickChips.querySelectorAll("button").forEach((btn) => {
       btn.setAttribute("aria-pressed", Number(btn.textContent) === slVal ? "true" : "false");
     });
     els.tpQuickChips.querySelectorAll("button").forEach((btn) => {
       btn.setAttribute("aria-pressed", Number(btn.textContent) === tpVal ? "true" : "false");
     });
+    if (els.spreadQuickButtons) {
+      els.spreadQuickButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", Math.abs(Number(btn.dataset.spread) - spreadNum) < 0.0001 ? "true" : "false");
+      });
+    }
+    const isActiveSpread = spreadNum > 0;
+    const spreadBadgeClass = isActiveSpread
+      ? "calc-badge-accent px-2 py-0.5 text-label-sm font-mono tabular whitespace-nowrap"
+      : "calc-badge-neutral px-2 py-0.5 text-label-sm font-mono tabular whitespace-nowrap";
+    if (els.spreadStatusBadge) {
+      els.spreadStatusBadge.textContent = isActiveSpread ? `+${formatNumber(spreadNum, 1)}p Active` : "0p Off";
+      els.spreadStatusBadge.className = spreadBadgeClass;
+    }
+    if (els.spreadStageBtn) {
+      els.spreadStageBtn.textContent = isActiveSpread ? `Spread: +${formatNumber(spreadNum, 1)}p` : "Spread: 0p";
+      els.spreadStageBtn.className = `${spreadBadgeClass} cursor-pointer`;
+    }
   }
 
   function calculate() {
@@ -853,6 +891,13 @@
     const entryValid = entryRaw !== null && Number.isFinite(entryRaw) && entryRaw > 0;
     els.entryPriceInput.setAttribute("aria-invalid", entryValid ? "false" : "true");
     els.entryInputGroup.setAttribute("data-invalid", entryValid ? "false" : "true");
+    if (els.spreadInput) {
+      const spreadValid = Number.isFinite(spec.spreadRaw) && spec.spreadRaw >= 0;
+      els.spreadInput.setAttribute("aria-invalid", spreadValid ? "false" : "true");
+      if (els.spreadInputGroup) {
+        els.spreadInputGroup.setAttribute("data-invalid", spreadValid ? "false" : "true");
+      }
+    }
     els.pipSizeInput.setAttribute("aria-invalid", Number.isFinite(spec.pipSize) && spec.pipSize > 0 ? "false" : "true");
     els.tickSizeInput.setAttribute("aria-invalid", Number.isFinite(spec.tickSize) && spec.tickSize > 0 ? "false" : "true");
     els.accountBalanceInput.setAttribute("aria-invalid", Number.isFinite(spec.balance) && spec.balance >= 0 ? "false" : "true");
@@ -890,13 +935,14 @@
 
     const slPnlMeta = Number.isFinite(snap.slPnl) ? ` · ${formatMoney(snap.slPnl)}` : "";
     const tpPnlMeta = Number.isFinite(snap.tpPnl) ? ` · ${formatMoney(snap.tpPnl)}` : "";
+    const spreadNote = snap.spreadPips > 0 ? ` · +${formatNumber(snap.spreadPips, 1)}p spread` : "";
 
     els.slMetaOutput.textContent = Number.isFinite(snap.slPips)
-      ? `${formatSigned(-snap.slPips, 1, " pips")} · ${formatSigned(-snap.slTicks, 0, " ticks")} · ${formatSigned(-snap.slPct, 2, "%")}${slPnlMeta}`
+      ? `${formatSigned(-snap.slPips, 1, " pips")} · ${formatSigned(-snap.slTicks, 0, " ticks")} · ${formatSigned(-snap.slPct, 2, "%")}${slPnlMeta}${spreadNote}`
       : (snap.slLegInvalid ? "Invalid Stop Loss level" : "No Stop Loss entered");
 
     els.tpMetaOutput.textContent = Number.isFinite(snap.tpPips)
-      ? `${formatSigned(snap.tpPips, 1, " pips")} · ${formatSigned(snap.tpTicks, 0, " ticks")} · ${formatSigned(snap.tpPct, 2, "%")}${tpPnlMeta}`
+      ? `${formatSigned(snap.tpPips, 1, " pips")} · ${formatSigned(snap.tpTicks, 0, " ticks")} · ${formatSigned(snap.tpPct, 2, "%")}${tpPnlMeta}${spreadNote}`
       : (snap.tpLegInvalid ? "Invalid Take Profit level" : "No Take Profit entered");
 
     const rrPlain = formatPlainRr(snap.rr);
@@ -993,17 +1039,19 @@
     };
 
     if (nextMode === "pips") {
-      els.slInput.value = formatInputVal(snap.slPips, 2);
-      els.tpInput.value = formatInputVal(snap.tpPips, 2);
+      els.slInput.value = formatInputVal(snap.baseSlPoints / spec.pipSize, 2);
+      els.tpInput.value = formatInputVal(snap.baseTpPoints / spec.pipSize, 2);
     } else if (nextMode === "ticks") {
-      els.slInput.value = formatInputVal(snap.slTicks, 1);
-      els.tpInput.value = formatInputVal(snap.tpTicks, 1);
+      els.slInput.value = formatInputVal(snap.baseSlPoints / spec.tickSize, 1);
+      els.tpInput.value = formatInputVal(snap.baseTpPoints / spec.tickSize, 1);
     } else if (nextMode === "points") {
-      els.slInput.value = formatInputVal(snap.slPoints, spec.decimals);
-      els.tpInput.value = formatInputVal(snap.tpPoints, spec.decimals);
+      els.slInput.value = formatInputVal(snap.baseSlPoints, spec.decimals);
+      els.tpInput.value = formatInputVal(snap.baseTpPoints, spec.decimals);
     } else {
-      els.slInput.value = Number.isFinite(snap.slPrice) ? formatFixed(snap.slPrice, spec.decimals) : "";
-      els.tpInput.value = Number.isFinite(snap.tpPrice) ? formatFixed(snap.tpPrice, spec.decimals) : "";
+      const rawSl = Number.isFinite(snap.baseSlPoints) ? (state.side === "long" ? snap.entry - snap.baseSlPoints : snap.entry + snap.baseSlPoints) : NaN;
+      const rawTp = Number.isFinite(snap.baseTpPoints) ? (state.side === "long" ? snap.entry + snap.baseTpPoints : snap.entry - snap.baseTpPoints) : NaN;
+      els.slInput.value = Number.isFinite(rawSl) ? formatFixed(rawSl, spec.decimals) : "";
+      els.tpInput.value = Number.isFinite(rawTp) ? formatFixed(rawTp, spec.decimals) : "";
     }
 
     calculate();
@@ -1092,7 +1140,7 @@
       return;
     }
 
-    const targetTpPoints = snap.slPoints * multiplier;
+    const targetTpPoints = Math.max(0, snap.slPoints * multiplier - snap.spreadPoints);
     if (state.mode === "pips") {
       els.tpInput.value = String(roundTo(targetTpPoints / spec.pipSize, 2));
     } else if (state.mode === "ticks") {
@@ -1175,7 +1223,8 @@
     const slStr = Number.isFinite(snap.slPrice) ? `${formatFixed(snap.slPrice, dec)} (${formatSigned(-snap.slPips, 1, " pips")})` : "--";
     const tpStr = Number.isFinite(snap.tpPrice) ? `${formatFixed(snap.tpPrice, dec)} (${formatSigned(snap.tpPips, 1, " pips")})` : "--";
     const rrStr = formatPlainRr(snap.rr);
-    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr} | ${formatNumber(snap.spec.lots, 2)} lots | R:R ${rrStr}`;
+    const spreadPart = snap.spreadPips > 0 ? ` | Spread: ${formatNumber(snap.spreadPips, 1)}p` : "";
+    const summary = `${sideLabel} @ ${entryStr} | SL: ${slStr} | TP: ${tpStr}${spreadPart} | ${formatNumber(snap.spec.lots, 2)} lots | R:R ${rrStr}`;
     copyText(buttonEl || els.copySummaryBtn, summary);
   }
 
@@ -1210,6 +1259,7 @@
       tickSize: els.tickSizeInput.value,
       decimals: els.decimalsInput.value,
       entry: els.entryPriceInput.value,
+      spread: els.spreadInput.value,
       sl: els.slInput.value,
       tp: els.tpInput.value,
       balance: els.accountBalanceInput.value,
@@ -1233,6 +1283,7 @@
     els.kzManualUtcWrap.classList.add("hidden");
     els.kzManualUtcWrap.classList.remove("flex");
     els.calibrationDetails.open = false;
+    els.spreadInput.value = "0";
     els.accountBalanceInput.value = "10000";
     els.riskPercentInput.value = "1";
     els.lotSizeInput.value = "0.50";
@@ -1278,6 +1329,9 @@
     els.tickSizeInput.value = prev.tickSize;
     els.decimalsInput.value = prev.decimals;
     els.entryPriceInput.value = prev.entry;
+    if (prev.spread !== undefined) {
+      els.spreadInput.value = prev.spread;
+    }
     els.slInput.value = prev.sl;
     els.tpInput.value = prev.tp;
     els.accountBalanceInput.value = prev.balance;
@@ -1386,9 +1440,42 @@
     });
   });
 
-  [els.entryPriceInput, els.slInput, els.tpInput, els.accountBalanceInput, els.riskPercentInput, els.lotSizeInput, els.pipValueInput].forEach((input) => {
+  [els.entryPriceInput, els.spreadInput, els.slInput, els.tpInput, els.accountBalanceInput, els.riskPercentInput, els.lotSizeInput, els.pipValueInput].forEach((input) => {
     input.addEventListener("input", calculate);
   });
+
+  function nudgeSpread(delta) {
+    if (!els.spreadInput) return;
+    const current = parsePositive(els.spreadInput);
+    const base = Number.isFinite(current) && current >= 0 ? current : 0;
+    const next = Math.max(0, roundTo(base + delta, 2));
+    els.spreadInput.value = String(next);
+    calculate();
+  }
+
+  if (els.spreadDownBtn) {
+    els.spreadDownBtn.addEventListener("click", () => nudgeSpread(-0.5));
+  }
+  if (els.spreadUpBtn) {
+    els.spreadUpBtn.addEventListener("click", () => nudgeSpread(0.5));
+  }
+  if (els.spreadQuickButtons) {
+    els.spreadQuickButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!els.spreadInput) return;
+        els.spreadInput.value = btn.dataset.spread;
+        calculate();
+      });
+    });
+  }
+  if (els.spreadStageBtn) {
+    els.spreadStageBtn.addEventListener("click", () => {
+      if (!els.spreadInput) return;
+      els.spreadInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      els.spreadInput.focus();
+      els.spreadInput.select();
+    });
+  }
 
   els.rrPresetButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2045,6 +2132,7 @@
     if (loaded.tickSize !== undefined) els.tickSizeInput.value = String(loaded.tickSize);
     if (loaded.decimals !== undefined) els.decimalsInput.value = String(loaded.decimals);
     if (loaded.entry !== undefined) els.entryPriceInput.value = String(loaded.entry);
+    if (loaded.spread !== undefined) els.spreadInput.value = String(loaded.spread);
     if (loaded.sl !== undefined) els.slInput.value = String(loaded.sl);
     if (loaded.tp !== undefined) els.tpInput.value = String(loaded.tp);
     if (loaded.balance !== undefined) els.accountBalanceInput.value = String(loaded.balance);
@@ -2643,6 +2731,7 @@
     els.tickSizeInput.value = String(entry.tickSize);
     els.decimalsInput.value = String(entry.decimals);
     els.entryPriceInput.value = formatFixed(entry.entry, entry.decimals);
+    els.spreadInput.value = "0";
     els.slInput.value = entry.slPrice !== null ? formatFixed(entry.slPrice, entry.decimals) : "";
     els.tpInput.value = entry.tpPrice !== null ? formatFixed(entry.tpPrice, entry.decimals) : "";
     els.lotSizeInput.value = String(entry.lots);
