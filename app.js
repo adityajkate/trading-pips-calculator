@@ -97,6 +97,12 @@
     { id: "ny-pm", name: "New York PM", short: "NY PM", tiny: "NP", startHour: 13, startMin: 30, endHour: 16, endMin: 0 }
   ];
 
+  const WORLD_CLOCKS = [
+    { id: "asia", label: "ASIA", city: "Tokyo", timeZone: "Asia/Tokyo", abbrFallback: "JST", openStart: 9, openEnd: 18 },
+    { id: "london", label: "LONDON", city: "London", timeZone: "Europe/London", abbrFallback: "GMT", openStart: 8, openEnd: 17 },
+    { id: "newyork", label: "NEW YORK", city: "New York", timeZone: "America/New_York", abbrFallback: "ET", openStart: 8, openEnd: 17 }
+  ];
+
   const state = {
     preset: "forex",
     side: "long",
@@ -124,6 +130,7 @@
 
   const els = {
     root: document.documentElement,
+    worldClocksStrip: document.getElementById("worldClocksStrip"),
     kzStatusBadge: document.getElementById("kzStatusBadge"),
     kzSeasonBadge: document.getElementById("kzSeasonBadge"),
     kzClockDisplay: document.getElementById("kzClockDisplay"),
@@ -1843,6 +1850,113 @@
     });
   }
 
+  function getClockTzAbbr(date, clockCfg) {
+    if (clockCfg.timeZone === "Asia/Tokyo") {
+      return "JST";
+    }
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: clockCfg.timeZone,
+        timeZoneName: "short"
+      }).formatToParts(date);
+      const tzPart = parts.find((p) => p.type === "timeZoneName");
+      return tzPart ? tzPart.value : clockCfg.abbrFallback;
+    } catch (e) {
+      return clockCfg.abbrFallback;
+    }
+  }
+
+  function initWorldClocksDom() {
+    if (!els.worldClocksStrip) {
+      return;
+    }
+    const ticks = [];
+    for (let i = 0; i < 60; i += 1) {
+      const angle = i * 6;
+      const isHour = i % 5 === 0;
+      const isCardinal = i % 15 === 0;
+      const cls = isCardinal ? "calc-clock-tick--cardinal" : (isHour ? "calc-clock-tick--major" : "calc-clock-tick--minor");
+      const y2 = isCardinal ? 16.5 : (isHour ? 14.5 : 11.8);
+      ticks.push(`<line x1="50" y1="8.5" x2="50" y2="${y2}" class="calc-clock-tick ${cls}" transform="rotate(${angle} 50 50)"></line>`);
+    }
+    const numerals = [
+      `<text x="50" y="23.5" class="calc-clock-numeral">12</text>`,
+      `<text x="76.5" y="50" class="calc-clock-numeral">3</text>`,
+      `<text x="50" y="76.5" class="calc-clock-numeral">6</text>`,
+      `<text x="23.5" y="50" class="calc-clock-numeral">9</text>`
+    ].join("");
+
+    els.worldClocksStrip.innerHTML = "";
+    WORLD_CLOCKS.forEach((cfg) => {
+      const item = document.createElement("div");
+      item.className = "calc-clock-item";
+      item.dataset.clockId = cfg.id;
+      item.innerHTML = `
+        <svg class="calc-analog-clock" viewBox="0 0 100 100" role="img" aria-label="${cfg.label} analog clock">
+          <circle data-clock-dial cx="50" cy="50" r="46" class="calc-clock-dial"></circle>
+          <circle cx="50" cy="50" r="41.5" class="calc-clock-ring"></circle>
+          ${ticks.join("")}
+          ${numerals}
+          <line data-hand-hour x1="50" y1="55" x2="50" y2="29" class="calc-clock-hand calc-clock-hand--hour"></line>
+          <line data-hand-minute x1="50" y1="56" x2="50" y2="18.5" class="calc-clock-hand calc-clock-hand--minute"></line>
+          <line data-hand-second x1="50" y1="62" x2="50" y2="14" class="calc-clock-hand calc-clock-hand--second"></line>
+          <circle cx="50" cy="50" r="3.4" class="calc-clock-pinion-outer"></circle>
+          <circle cx="50" cy="50" r="1.4" class="calc-clock-pinion-inner"></circle>
+        </svg>
+        <div class="calc-clock-meta">
+          <span class="inline-flex items-center gap-1.5">
+            <span data-clock-dot data-open="false" class="calc-clock-dot" aria-hidden="true"></span>
+            <span class="text-label-sm text-fg-primary whitespace-nowrap">${cfg.label}</span>
+          </span>
+          <span data-clock-period class="text-body-sm text-fg-secondary whitespace-nowrap">${cfg.abbrFallback}</span>
+        </div>
+      `;
+      els.worldClocksStrip.appendChild(item);
+    });
+  }
+
+  function updateWorldClocks(nowDate) {
+    if (!els.worldClocksStrip) {
+      return;
+    }
+    const now = nowDate || new Date();
+    WORLD_CLOCKS.forEach((cfg) => {
+      const card = els.worldClocksStrip.querySelector(`[data-clock-id="${cfg.id}"]`);
+      if (!card) {
+        return;
+      }
+      const p = getZonedParts(now, cfg.timeZone);
+      const hourDeg = ((p.hour % 12) + p.minute / 60 + p.second / 3600) * 30;
+      const minuteDeg = (p.minute + p.second / 60) * 6;
+      const secondDeg = p.second * 6;
+      const period = p.hour >= 12 ? "PM" : "AM";
+      const tzAbbr = getClockTzAbbr(now, cfg);
+      const isWeekday = p.weekday !== "Sat" && p.weekday !== "Sun";
+      const isDeskOpen = isWeekday && p.hour >= cfg.openStart && p.hour < cfg.openEnd;
+
+      const hourHand = card.querySelector("[data-hand-hour]");
+      const minuteHand = card.querySelector("[data-hand-minute]");
+      const secondHand = card.querySelector("[data-hand-second]");
+      const dial = card.querySelector("[data-clock-dial]");
+      const dot = card.querySelector("[data-clock-dot]");
+      const periodEl = card.querySelector("[data-clock-period]");
+      const svg = card.querySelector("svg");
+
+      if (hourHand) hourHand.setAttribute("transform", `rotate(${hourDeg.toFixed(2)} 50 50)`);
+      if (minuteHand) minuteHand.setAttribute("transform", `rotate(${minuteDeg.toFixed(2)} 50 50)`);
+      if (secondHand) secondHand.setAttribute("transform", `rotate(${secondDeg.toFixed(2)} 50 50)`);
+      if (dial) dial.classList.toggle("calc-clock-dial--active", isDeskOpen);
+      if (dot) dot.setAttribute("data-open", isDeskOpen ? "true" : "false");
+      if (periodEl) periodEl.textContent = `${period} · ${tzAbbr}`;
+      if (svg) {
+        const h12 = p.hour % 12 || 12;
+        const mm = String(p.minute).padStart(2, "0");
+        const ss = String(p.second).padStart(2, "0");
+        svg.setAttribute("aria-label", `${cfg.label} (${cfg.city}) analog clock: ${h12}:${mm}:${ss} ${period} ${tzAbbr}`);
+      }
+    });
+  }
+
   function initKillzonesDom() {
     els.kzGrid.innerHTML = "";
     KILLZONES.forEach((kz) => {
@@ -2073,6 +2187,8 @@
       loaded = null;
     }
 
+    initWorldClocksDom();
+    updateWorldClocks(new Date());
     initKillzonesDom();
 
     if (els.breakdownDetails && window.matchMedia("(min-width: 1024px)").matches) {
@@ -2950,5 +3066,14 @@
 
   restoreState();
   initJournal();
-  window.setInterval(updateKillzones, 1000);
+  let lastClockSec = Math.floor(Date.now() / 1000);
+  window.setInterval(() => {
+    const now = new Date();
+    const secNow = Math.floor(now.getTime() / 1000);
+    if (secNow !== lastClockSec) {
+      lastClockSec = secNow;
+      updateWorldClocks(now);
+      updateKillzones();
+    }
+  }, 250);
 })();
