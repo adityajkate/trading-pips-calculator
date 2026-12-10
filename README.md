@@ -10,7 +10,8 @@ Enter an Entry Price, choose **Long (Buy)** or **Short (Sell)**, and define your
 
 ## Features
 
-- **Compact Market Sessions Bar & 24-Hour Timeline**
+- **Live Analogue Market Clocks & Sessions Bar**
+  - Three live top-bar analogue SVG clocks for **ASIA** (`Asia/Tokyo`, JST), **LONDON** (`Europe/London`, GMT/BST), and **NEW YORK** (`America/New_York`, EST/EDT) with hour/minute/second hands, `AM`/`PM` indicator, and weekday market-hours status dot.
   - Slim collapsible top bar showing a synchronized **24-hour Killzones timeline bar** with live `Now` needle and upcoming countdown (or clear weekend open day/time such as `Opens Sun 20:00`), expandable to inspect all five NY-anchored killzones (**Asian** `20:00–00:00 ET`, **London Open** `02:00–05:00 ET`, **New York AM** `07:00–10:00 ET`, **London Close** `10:00–12:00 ET`, and **New York PM** `13:30–16:00 ET`).
   - Automatically switches between **Winter (EST, UTC-5)** and **Summer (EDT, UTC-4)** via `Auto DST`, with quick toggles to preview **Winter (EST)** or **Summer (EDT)** explicitly.
   - Supports preset timezones (`Local`, `NY ET`, `UTC`, `London`, `IST`) and a **Manual UTC** offset input (such as `+5:30`, `-5`, `+3.5`).
