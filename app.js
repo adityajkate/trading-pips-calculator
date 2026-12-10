@@ -1870,21 +1870,12 @@
     if (!els.worldClocksStrip) {
       return;
     }
-    const ticks = [];
-    for (let i = 0; i < 60; i += 1) {
-      const angle = i * 6;
-      const isHour = i % 5 === 0;
-      const isCardinal = i % 15 === 0;
-      const cls = isCardinal ? "calc-clock-tick--cardinal" : (isHour ? "calc-clock-tick--major" : "calc-clock-tick--minor");
-      const y2 = isCardinal ? 16.5 : (isHour ? 14.5 : 11.8);
-      ticks.push(`<line x1="50" y1="8.5" x2="50" y2="${y2}" class="calc-clock-tick ${cls}" transform="rotate(${angle} 50 50)"></line>`);
+    const markers = [];
+    const numbers = [];
+    for (let i = 1; i <= 12; i += 1) {
+      markers.push(`<div class="calc-neo-marker calc-neo-marker--${i}"><div class="calc-neo-marker-dot"></div></div>`);
+      numbers.push(`<div class="calc-neo-number calc-neo-number--${i}"><span>${i}</span></div>`);
     }
-    const numerals = [
-      `<text x="50" y="23.5" class="calc-clock-numeral">12</text>`,
-      `<text x="76.5" y="50" class="calc-clock-numeral">3</text>`,
-      `<text x="50" y="76.5" class="calc-clock-numeral">6</text>`,
-      `<text x="23.5" y="50" class="calc-clock-numeral">9</text>`
-    ].join("");
 
     els.worldClocksStrip.innerHTML = "";
     WORLD_CLOCKS.forEach((cfg) => {
@@ -1892,17 +1883,16 @@
       item.className = "calc-clock-item";
       item.dataset.clockId = cfg.id;
       item.innerHTML = `
-        <svg class="calc-analog-clock" viewBox="0 0 100 100" role="img" aria-label="${cfg.label} analog clock">
-          <circle data-clock-dial cx="50" cy="50" r="46" class="calc-clock-dial"></circle>
-          <circle cx="50" cy="50" r="41.5" class="calc-clock-ring"></circle>
-          ${ticks.join("")}
-          ${numerals}
-          <line data-hand-hour x1="50" y1="55" x2="50" y2="29" class="calc-clock-hand calc-clock-hand--hour"></line>
-          <line data-hand-minute x1="50" y1="56" x2="50" y2="18.5" class="calc-clock-hand calc-clock-hand--minute"></line>
-          <line data-hand-second x1="50" y1="62" x2="50" y2="14" class="calc-clock-hand calc-clock-hand--second"></line>
-          <circle cx="50" cy="50" r="3.4" class="calc-clock-pinion-outer"></circle>
-          <circle cx="50" cy="50" r="1.4" class="calc-clock-pinion-inner"></circle>
-        </svg>
+        <div class="calc-neo-container">
+          <div data-clock-dial class="calc-neo-face" role="img" aria-label="${cfg.label} analog clock">
+            ${markers.join("")}
+            ${numbers.join("")}
+            <div data-hand-hour class="calc-neo-hand calc-neo-hand--hour"></div>
+            <div data-hand-minute class="calc-neo-hand calc-neo-hand--minute"></div>
+            <div data-hand-second class="calc-neo-hand calc-neo-hand--second"></div>
+            <div class="calc-neo-pin"></div>
+          </div>
+        </div>
         <div class="calc-clock-meta">
           <span class="inline-flex items-center gap-1.5">
             <span data-clock-dot data-open="false" class="calc-clock-dot" aria-hidden="true"></span>
@@ -1940,19 +1930,18 @@
       const dial = card.querySelector("[data-clock-dial]");
       const dot = card.querySelector("[data-clock-dot]");
       const periodEl = card.querySelector("[data-clock-period]");
-      const svg = card.querySelector("svg");
 
-      if (hourHand) hourHand.setAttribute("transform", `rotate(${hourDeg.toFixed(2)} 50 50)`);
-      if (minuteHand) minuteHand.setAttribute("transform", `rotate(${minuteDeg.toFixed(2)} 50 50)`);
-      if (secondHand) secondHand.setAttribute("transform", `rotate(${secondDeg.toFixed(2)} 50 50)`);
-      if (dial) dial.classList.toggle("calc-clock-dial--active", isDeskOpen);
+      if (hourHand) hourHand.style.transform = `translateX(-50%) rotate(${hourDeg.toFixed(2)}deg)`;
+      if (minuteHand) minuteHand.style.transform = `translateX(-50%) rotate(${minuteDeg.toFixed(2)}deg)`;
+      if (secondHand) secondHand.style.transform = `translateX(-50%) rotate(${secondDeg.toFixed(2)}deg)`;
+      if (dial) dial.classList.toggle("calc-neo-face--active", isDeskOpen);
       if (dot) dot.setAttribute("data-open", isDeskOpen ? "true" : "false");
       if (periodEl) periodEl.textContent = `${period} · ${tzAbbr}`;
-      if (svg) {
+      if (dial) {
         const h12 = p.hour % 12 || 12;
         const mm = String(p.minute).padStart(2, "0");
         const ss = String(p.second).padStart(2, "0");
-        svg.setAttribute("aria-label", `${cfg.label} (${cfg.city}) analog clock: ${h12}:${mm}:${ss} ${period} ${tzAbbr}`);
+        dial.setAttribute("aria-label", `${cfg.label} (${cfg.city}) analog clock: ${h12}:${mm}:${ss} ${period} ${tzAbbr}`);
       }
     });
   }
